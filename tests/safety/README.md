@@ -154,6 +154,19 @@ and cannot be made by another member. `tests/browser/trip-capacity.cjs` covers a
 full trip, failed-save retry, adding space, accepting a 50 g request and continuing
 to show matching parcels after a booking. All browser writes are mocked.
 
+Apply `accept_with_extra_capacity` before publishing the acceptance confirmation.
+Travellers with a known capacity shortfall can tap Accept request and confirm a
+new total capacity. The authenticated RPC changes capacity and invokes normal
+acceptance in one transaction; failed acceptance rolls back both operations.
+Only the trip owner can use it, and they cannot answer their own proposal. It
+retains all existing acceptance guards and the 0.5–46 kg total-capacity range.
+Suggested totals round up to the stored 0.1 kg precision; parcel reservations
+retain their actual weight. No existing capacity or booking is changed by the
+migration. Run `accept-capacity.test.sql` after `engagement-bootstrap.sql` to
+check permissions, invalid totals, rollback, duplicate bookings and cancellation.
+The capacity browser test covers the confirmation, cancellation without writes,
+failed-action retry and mobile/desktop layouts.
+
 ## Pending requests for already-booked parcels
 
 Apply `20261109104216_match_listing_context.sql` before deploying the app. It
