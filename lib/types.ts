@@ -59,7 +59,7 @@ export interface ParcelRequest {
   weightKg: number | null; // null until the sender and traveller agree
   categories: ParcelCategory[];
   itemCount?: number | null;
-  packageType?: "envelope" | "small_box" | "large_box" | "suitcase" | "not_sure" | null;
+  packageType?: "envelope" | "bag" | "small_box" | "large_box" | "suitcase" | "not_sure" | null;
   weightKind?: "measured" | "estimated" | null;
   description: string;
   budgetUsd: number;

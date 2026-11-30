@@ -140,6 +140,13 @@ holds, wrong accounts, and the administrator panel. It sends no real emails or
 WhatsApp messages. Set `PLAYWRIGHT_MODULE` to the installed Playwright package
 when it is not available on the normal module path.
 
+The `parcel_bag_packaging` migration adds `bag` to the existing packaging check.
+Apply it before publishing the parcel form with selectable packaging cards.
+It does not reclassify existing parcels or change declaration snapshots.
+`parcel-contents.test.sql` covers bag saving, snapshots and accepted-parcel locks.
+The parcel browser test also covers editable examples, manual packaging changes,
+the public preview, and traveller-specific item restrictions in quick requests.
+
 ## Pending requests for already-booked parcels
 
 Apply `20261109104216_match_listing_context.sql` before deploying the app. It

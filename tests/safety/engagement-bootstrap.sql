@@ -8,3 +8,4 @@ alter table public.profiles add column if not exists lang text default 'en';
 \ir ../../supabase/migrations/20261126183815_structured_delivery_offers.sql
 \ir ../../supabase/migrations/20261127134829_parcel_contents_preferences.sql
 \ir ../../supabase/migrations/20261130111750_delivery_engagement.sql
+\ir ../../supabase/migrations/20261130131851_parcel_bag_packaging.sql
