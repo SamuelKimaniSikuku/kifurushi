@@ -17,6 +17,9 @@ select jsonb_build_object('fromCountry','FR','fromCity','Paris','toCountry','KE'
 select public.save_parcel(:'payload','[{"description":"One certificate in an envelope"}]',array[]::text[],true) as cert \gset
 select test.ok((select item_count=1 and package_type='envelope' and weight_kind='measured' and weight_kg=0.05 from public.parcels where id=:'cert'),'structured details saved without changing grams');
 select test.ok((select parcel_details->>'itemCount'='1' and parcel_details->>'packageType'='envelope' from public.parcel_declarations where parcel_id=:'cert'),'inspection version contains exact parcel metadata');
+select public.save_parcel(:'payload'::jsonb || '{"description":"3 dresses","categories":["clothing"],"itemCount":3,"packageType":"bag","weightKg":1.5,"weightKind":"estimated"}','[{"description":"3 dresses"}]',array[]::text[],true) as bag \gset
+select test.ok((select description='3 dresses' and package_type='bag' and item_count=3 from public.parcels where id=:'bag'),'bag packaging saves with the sender chosen name');
+select test.ok((select parcel_details->>'packageType'='bag' from public.parcel_declarations where parcel_id=:'bag'),'bag is included in the inspection snapshot');
 select test.denied(format('select public.save_parcel(%L::jsonb,%L::jsonb,array[]::text[],true)',(:'payload'::jsonb||'{"itemCount":1.5}'), '[{"description":"Certificate"}]'),'whole number','decimal count rejected without rounding');
 select test.denied(format('select public.save_parcel(%L::jsonb,%L::jsonb,array[]::text[],true)',(:'payload'::jsonb||'{"packageType":"unknown_bad"}'), '[{"description":"Certificate"}]'),'check constraint','invalid packaging rejected');
 select public.save_parcel(:'payload'::jsonb||'{"categories":["certificates","clothing"]}','[{"description":"Certificate and shirt"}]',array[]::text[],true) as mixed \gset
@@ -45,6 +48,7 @@ select test.ok((select count(*)=0 from public.parcel_declarations where parcel_i
 reset role;
 select test.denied(format('update public.parcels set item_count=2 where id=%L',:'cert'),'Cancel','database trigger protects metadata even with privileged table writes');
 select test.denied(format('update public.parcels set package_type=%L where id=%L','suitcase',:'cert'),'Cancel','accepted packaging cannot change');
+select test.denied(format('update public.parcels set package_type=%L where id=%L','bag',:'cert'),'Cancel','new bag option cannot bypass accepted parcel lock');
 select test.denied(format('update public.parcels set weight_kind=%L where id=%L','estimated',:'cert'),'Cancel','accepted weight certainty cannot change');
 -- Legacy API callers can still post unknown weights without invented metadata.
 set local role authenticated;

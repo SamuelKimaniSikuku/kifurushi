@@ -165,7 +165,7 @@ export default function QuickRequest({
 
 
           <p className="rounded-xl bg-sand p-3 text-sm"><strong>{pc.accepted}:</strong> {trip.categoriesAccepted.map(c=>categoryNames[lang][c]).join(", ")}</p>
-          <ParcelContentsFields prefix="q-" categories={cats} onCategories={v => {setCats(v);setError("");setDeclaration(d=>({...d,attested:false}));}} description={description} onDescription={v=>{setDescription(v);setDeclaration(d=>briefDeclaration(v,{...d,attested:false}));setError("");}} itemCount={details.itemCount} packageType={details.packageType} onDetails={(key,value)=>{setDetails(d=>({...d,[key]:value}));setDeclaration(d=>({...d,attested:false}));setError("");}} />
+          <ParcelContentsFields acceptedCategories={trip.categoriesAccepted} prefix="q-" categories={cats} onCategories={v => {setCats(v);setError("");setDeclaration(d=>({...d,attested:false}));}} description={description} onDescription={v=>{setDescription(v);setDeclaration(d=>briefDeclaration(v,{...d,attested:false}));setError("");}} itemCount={details.itemCount} packageType={details.packageType} onDetails={(key,value)=>{setDetails(d=>({...d,[key]:value}));setDeclaration(d=>({...d,attested:false}));setError("");}} />
           {outsideList && <p role="alert" className="field-error">{pc.mismatch}</p>}
           <ContentsDeclaration descriptionProvided value={declaration} onChange={(d) => { setDeclaration(d); setError(""); }} onBusy={setUploading} disabled={busy || uploading || !!createdParcelId} />
           </fieldset>

@@ -22,6 +22,7 @@ test('grams and small weights preserve amounts without inventing unknown weights
 });
 test('metadata allows unknown quantity but rejects decimal counts and unknown package types',()=>{
  const base={packageType:'envelope',weightKind:null,itemCount:''};assert.equal(parcelDetailsSchema.parse(base).itemCount,null);
+ assert.equal(parcelDetailsSchema.parse({...base,packageType:'bag'}).packageType,'bag');
  for(const itemCount of ['1.5','0','-1','10001'])assert.equal(parcelDetailsSchema.safeParse({...base,itemCount}).success,false);
  assert.equal(parcelDetailsSchema.safeParse({...base,packageType:''}).success,false);
 });
