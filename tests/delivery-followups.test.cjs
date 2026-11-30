@@ -32,3 +32,11 @@ test('preview checks eligibility but never sends; failed sends remain retryable'
 test('test aliases never receive delivery reminders',async()=>{
  const h=harness([c],{testAlias:true});await h.sendDeliveryFollowups(h.admin,new Set(),false);assert.equal(h.sent.length,0);
 });
+
+test('reminders show only the recorded agreement date and escape it',()=>{
+ const h=harness([]);
+ assert.match(h.followupEmail({...c,scheduled_date:'2026-12-02'}).html,/Agreed delivery date: <b>2026-12-02/);
+ assert.match(h.followupEmail({...c,stage:'inspection',scheduled_date:'2026-12-01'}).html,/Agreed collection date/);
+ assert.doesNotMatch(h.followupEmail({...c,scheduled_date:'<img>'}).html,/Agreed delivery date/);
+ assert.doesNotMatch(h.followupEmail(c).html,/Agreed delivery date/);
+});

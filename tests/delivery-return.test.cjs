@@ -8,7 +8,7 @@ test('WhatsApp drafts include an encoded private delivery return link in all lan
  for(const lang of ['en','fr','sw']){
   const url=new URL(deliveryWhatsappHref('+33 600000000',base.id,lang));
   assert.equal(url.origin,'https://wa.me');assert.equal(url.pathname,'/33600000000');
-  assert.match(url.searchParams.get('text'),/https:\/\/www.kifurushiapp.com\/dashboard#delivery-booking-123/);
+  assert.match(url.searchParams.get('text'),/https:\/\/www.kifurushiapp.com\/dashboard\?via=whatsapp#delivery-booking-123/);
   assert.equal(url.searchParams.size,1);
  }
 });
@@ -18,7 +18,7 @@ test('message and delivery links open the correct conversation and tab',()=>{
  assert.equal(readDeliveryTarget('#ratings'),null);assert.equal(readDeliveryTarget('#delivery-%zz'),null);
 });
 test('password and email sign-in preserve the exact delivery even when auth replaces the hash',()=>{
- const target='/dashboard?notice=notice-1#delivery-booking-123';
+ const target='/dashboard?notice=notice-1&via=whatsapp#delivery-booking-123';
  const auth=new URL(signInHref(target),'https://www.kifurushiapp.com');
  assert.equal(safeReturnPath(auth.searchParams.get('next')),target);
  const callback=new URL(emailAuthReturnUrl(auth.origin,target));

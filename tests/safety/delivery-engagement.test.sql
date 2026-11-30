@@ -1,0 +1,116 @@
+-- Isolated local test database after engagement-bootstrap.sql. No live hooks.
+\set ON_ERROR_STOP on
+begin;
+insert into auth.users(id,email,raw_user_meta_data) values
+ ('10000000-0000-4000-8000-000000000001','sender@test.invalid','{"full_name":"Test Sender"}'),
+ ('20000000-0000-4000-8000-000000000002','traveller@test.invalid','{"full_name":"Test Traveller"}'),
+ ('30000000-0000-4000-8000-000000000003','outsider@test.invalid','{"full_name":"Test Outsider"}'),
+ ('60000000-0000-4000-8000-000000000006','admin@test.invalid','{"full_name":"Test Admin"}');
+insert into public.admins(user_id) values('60000000-0000-4000-8000-000000000006');
+update public.profiles set id_verified=true;
+insert into public.trips(id,traveler_id,from_country,from_city,to_country,to_city,depart_date,space_kg,price_per_kg,categories)
+values('40000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000002','FR','Paris','KE','Nairobi',current_date+10,20,8,array['clothing']);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.save_parcel(jsonb_build_object('fromCountry','FR','fromCity','Paris','toCountry','KE','toCity','Nairobi','neededBy',(current_date+20)::text,'weightKg',3,'categories',jsonb_build_array('clothing'),'description','Two cotton shirts','budgetUsd',30),'[{"description":"Two cotton shirts"}]','{}',true) as parcel \gset
+insert into public.matches(id,trip_id,parcel_id,requester_id) values('50000000-0000-4000-8000-000000000005','40000000-0000-4000-8000-000000000004',:'parcel','10000000-0000-4000-8000-000000000001');
+set local role anon;
+select test.denied($q$select public.delivery_booking_summary('50000000-0000-4000-8000-000000000005')$q$,'permission denied','anonymous summary denied');
+select test.denied($q$select public.record_delivery_engagement('50000000-0000-4000-8000-000000000005','viewed')$q$,'permission denied','anonymous event denied');
+select test.denied('select public.admin_delivery_engagement()','permission denied','anonymous admin metrics denied');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',true);
+select test.denied($q$select public.delivery_booking_summary('50000000-0000-4000-8000-000000000005')$q$,'not available','outsider summary denied');
+select test.denied($q$select public.record_delivery_engagement('50000000-0000-4000-8000-000000000005','viewed')$q$,'not available','outsider cannot inflate metrics');
+select test.denied('select public.admin_delivery_engagement()','Administrator verification','ordinary member metrics denied');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select test.ok(public.delivery_booking_summary('50000000-0000-4000-8000-000000000005')->>'contents'='Two cotton shirts','participant sees original parcel without re-entry');
+select public.record_delivery_engagement('50000000-0000-4000-8000-000000000005','whatsapp_opened');
+select public.record_delivery_engagement('50000000-0000-4000-8000-000000000005','viewed');
+select public.record_delivery_engagement('50000000-0000-4000-8000-000000000005','viewed');
+select test.denied('select * from private.delivery_engagement','permission denied','raw engagement records remain private');
+select test.denied($q$select public.record_delivery_engagement('50000000-0000-4000-8000-000000000005','received')$q$,'Unknown delivery action','client cannot invent receipt events');
+reset role;
+select test.ok((select count(*)=1 and min(kind)='viewed' from private.delivery_engagement),'repeat views deduplicate and unaccepted WhatsApp opens ignored');
+select test.ok((select status='requested' from public.matches),'tracking cannot advance booking');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+select public.respond_match('50000000-0000-4000-8000-000000000005',true);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select test.denied($q$select public.propose_delivery_offer('50000000-0000-4000-8000-000000000005','70000000-0000-4000-8000-000000000007',30,'EUR','Paris station',null,current_date-1,current_date+2)$q$,'dates in order','past collection date rejected');
+select test.denied($q$select public.propose_delivery_offer('50000000-0000-4000-8000-000000000005','70000000-0000-4000-8000-000000000007',30,'EUR','Paris station',null,current_date+2,current_date+1)$q$,'dates in order','reversed dates rejected');
+select test.denied($q$select public.propose_delivery_offer('50000000-0000-4000-8000-000000000005','70000000-0000-4000-8000-000000000007',30,'EUR','Paris station',null,'infinity',null)$q$,'dates in order','infinite dates rejected');
+select public.propose_delivery_offer('50000000-0000-4000-8000-000000000005','70000000-0000-4000-8000-000000000007',30,'EUR','Paris station',null,current_date+1,current_date+12);
+select public.propose_delivery_offer('50000000-0000-4000-8000-000000000005','70000000-0000-4000-8000-000000000007',30,'EUR','Paris station',null,current_date+1,current_date+12);
+select test.ok(jsonb_array_length(public.delivery_booking_summary('50000000-0000-4000-8000-000000000005')->'offers')=1,'dated offer retry is idempotent');
+select test.denied($q$select public.propose_delivery_offer('50000000-0000-4000-8000-000000000005','70000000-0000-4000-8000-000000000007',30,'EUR','Paris station',null,current_date+2,current_date+12)$q$,'reference already used','retry with changed dates does not overwrite');
+select test.denied($q$select public.respond_delivery_offer('50000000-0000-4000-8000-000000000005','70000000-0000-4000-8000-000000000007',true)$q$,'Only the other person','own offer cannot be accepted');
+reset role;
+update private.delivery_events set created_at=now()-interval '2 days';
+update private.delivery_offers set created_at=now()-interval '2 days';
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
+select test.ok((select count(*)=0 from public.delivery_followup_candidates()),'recent conversation pauses agreement reminder');
+update public.messages set created_at=now()-interval '25 hours';
+select test.ok((select count(*)=1 and min(stage)='agreement' and min(recipient_id::text)='20000000-0000-4000-8000-000000000002' from public.delivery_followup_candidates()),'unanswered offer reminder targets other party after quiet period');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+select public.respond_delivery_offer('50000000-0000-4000-8000-000000000005','70000000-0000-4000-8000-000000000007',true);
+select test.ok((select status='escrow_paid' from public.matches),'date acceptance does not fabricate collection');
+select test.ok(public.delivery_booking_summary('50000000-0000-4000-8000-000000000005')->'offers'->0->>'collection_date'=(current_date+1)::text,'both people see agreed date');
+select test.denied($q$select public.advance_match('50000000-0000-4000-8000-000000000005')$q$,'inspect','collection still requires both inspections');
+select public.record_delivery_engagement('50000000-0000-4000-8000-000000000005','whatsapp_opened');
+select public.record_delivery_engagement('50000000-0000-4000-8000-000000000005','whatsapp_opened');
+select public.record_delivery_engagement('50000000-0000-4000-8000-000000000005','whatsapp_returned');
+reset role;
+update private.delivery_events set created_at=now()-interval '2 days';
+select test.ok((select count(*)=2 and min(stage)='inspection' and min(scheduled_date)=current_date+1 from public.delivery_followup_candidates()),'agreed pickup drives reminders even when departure is ten days away');
+set local role authenticated;
+select public.confirm_parcel_inspection('50000000-0000-4000-8000-000000000005',1,'{}',true,true,true,true);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.confirm_parcel_inspection('50000000-0000-4000-8000-000000000005',1,'{}',true,true,true,true);
+reset role;
+select test.ok((select count(*)=1 and min(stage)='collection' from public.delivery_followup_candidates()),'completed checks stop their reminders and only traveller gets collection action');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+select public.advance_match('50000000-0000-4000-8000-000000000005');
+reset role;
+update private.delivery_events set created_at=now()-interval '2 days';
+select test.ok((select count(*)=0 from public.delivery_followup_candidates()),'future agreed arrival is not chased early');
+update private.delivery_offers set collection_date=current_date-2,delivery_date=current_date-1 where status='accepted';
+select test.ok((select count(*)=1 and min(stage)='receipt' and min(scheduled_date)=current_date-1 from public.delivery_followup_candidates()),'receipt follows agreed date instead of listing deadline');
+insert into private.account_restrictions(user_id,reason,created_by) values('10000000-0000-4000-8000-000000000001','Test hold','60000000-0000-4000-8000-000000000006');
+select test.ok((select count(*)=0 from public.delivery_followup_candidates()),'restricted parties never receive progress reminders');
+delete from private.account_restrictions;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.record_delivery_feedback('50000000-0000-4000-8000-000000000005','received');
+reset role;
+select test.ok(not exists(select 1 from public.delivery_followup_candidates() where stage='receipt'),'recorded receipt stops receipt reminder');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','60000000-0000-4000-8000-000000000006',true);
+select set_config('request.jwt.claims','{"role":"authenticated","aal":"aal1"}',true);
+select test.denied('select public.admin_delivery_engagement()','Administrator verification','admin still needs second-factor authentication');
+select set_config('request.jwt.claims','{"role":"authenticated","aal":"aal2"}',true);
+select test.ok(public.admin_delivery_engagement()->>'requests'='1','admin counts one request');
+select test.ok(public.admin_delivery_engagement()->>'agreed'='1' and public.admin_delivery_engagement()->>'collected'='1' and public.admin_delivery_engagement()->>'received'='1','funnel uses actual delivery records');
+select test.ok(public.admin_delivery_engagement()->>'whatsapp_opened'='1' and public.admin_delivery_engagement()->>'whatsapp_returned'='1','repeated WhatsApp clicks count a booking only once');
+select test.ok(public.admin_delivery_engagement()->>'awaiting_receipt'='0' and public.admin_delivery_engagement()->>'awaiting_review'='1','current next action is accurate');
+reset role;
+update public.matches set created_at=now()-interval '40 days';
+set local role authenticated;
+select test.ok(public.admin_delivery_engagement()->>'requests'='0' and public.admin_delivery_engagement()->>'awaiting_review'='1','older bookings remain in needs-help counts without entering 30-day cohort');
+select test.denied($q$select public.delivery_followup_candidates()$q$,'permission denied','member cannot read reminder recipients');
+-- A real receipt may be recorded before an older booking's handover status catches up.
+reset role;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.save_parcel(jsonb_build_object('fromCountry','FR','fromCity','Paris','toCountry','KE','toCity','Nairobi','neededBy',(current_date+20)::text,'weightKg',1,'categories',jsonb_build_array('clothing'),'description','One cotton shirt','budgetUsd',10),'[{"description":"One cotton shirt"}]','{}',true) as legacy_parcel \gset
+insert into public.matches(id,trip_id,parcel_id,requester_id) values('80000000-0000-4000-8000-000000000008','40000000-0000-4000-8000-000000000004',:'legacy_parcel','10000000-0000-4000-8000-000000000001');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+select public.respond_match('80000000-0000-4000-8000-000000000008',true);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.record_delivery_feedback('80000000-0000-4000-8000-000000000008','received');
+select test.ok((select status='accepted' from public.matches where id='80000000-0000-4000-8000-000000000008'),'legacy receipt does not invent handover checks');
+select set_config('request.jwt.claim.sub','60000000-0000-4000-8000-000000000006',true);
+select test.ok(public.admin_delivery_engagement()->>'received'='1' and public.admin_delivery_engagement()->>'collected'='0','legacy receipt counts without fabricated collection');
+select test.ok(public.admin_delivery_engagement()->>'awaiting_agreement'='0' and public.admin_delivery_engagement()->>'awaiting_review'='2','received legacy booking needs a review rather than another agreement');
+rollback;

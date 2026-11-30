@@ -8,10 +8,10 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
  const errors=[],writes=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(12000);
  const uid='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',mid='33333333-3333-4333-8333-333333333333',pid='44444444-4444-4444-8444-444444444444';
- const user={id:uid,aud:'authenticated',role:'authenticated',email:'return-test@example.invalid',user_metadata:{full_name:'Sample Sender'},app_metadata:{provider:'email'}};
- const token=[{alg:'HS256',typ:'JWT'},{sub:uid,role:'authenticated',exp:Math.floor(Date.now()/1000)+3600},'test-only'].map(v=>Buffer.from(typeof v==='string'?v:JSON.stringify(v)).toString('base64url')).join('.');
+ const user={id:uid,aud:'authenticated',role:'authenticated',email:'return-test@example.invalid',factors:[{id:'test-factor',factor_type:'totp',status:'verified'}],user_metadata:{full_name:'Sample Sender'},app_metadata:{provider:'email'}};
+ const token=[{alg:'HS256',typ:'JWT'},{sub:uid,role:'authenticated',aal:'aal2',exp:Math.floor(Date.now()/1000)+3600},'test-only'].map(v=>Buffer.from(typeof v==='string'?v:JSON.stringify(v)).toString('base64url')).join('.');
  const session={access_token:token,refresh_token:'test-only',expires_in:3600,token_type:'bearer',user};
- let offers=[];
+ let offers=[],adminMode=false,failMetrics=false;
  let status='accepted',role='sender',held=false,outcome=null,inspections=[],messages=[],failMessage=false,missing=false,otpRedirect=null;
  await page.route('https://bltaaidjhpkmwnsprenu.supabase.co/**',async route=>{
   const req=route.request(),url=new URL(req.url()),path=url.pathname;let data=[];
@@ -20,11 +20,16 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
   else if(path==='/auth/v1/user')data=user;
   else if(path==='/auth/v1/otp'){otpRedirect=url.searchParams.get('redirect_to');assert.equal(req.postDataJSON().create_user,false);data={};}
   else if(path==='/rest/v1/matches')data=missing?[]:[{id:mid,trip_id:'test-trip',parcel_id:pid,requester_id:other,status,updated_at:new Date().toISOString(),code_hash:null,trip:{from_city:'Paris',to_city:'Nairobi',traveler_id:role==='traveler'?uid:other,remaining_kg:9,profile:{id:role==='traveler'?uid:other,full_name:'Sample Traveller'}},parcel:{sender_id:role==='sender'?uid:other,weight_kg:1,profile:{id:role==='sender'?uid:other,full_name:'Sample Sender'}}}];
+  else if(path==='/rest/v1/rpc/is_admin')data=adminMode;
+  else if(path==='/rest/v1/rpc/admin_matching_metrics')data={parcels:10,trips:5,requests:8,replied:7,bookings:6,emails_sent:12,emails_visited:4,unanswered:1,expired_parcels:0};
+  else if(path==='/rest/v1/rpc/admin_delivery_engagement'){if(failMetrics)return rejected('Access denied');data={requests:8,accepted:6,agreed:5,collected:3,received:2,reviewed:1,whatsapp_opened:4,whatsapp_returned:2,awaiting_reply:1,awaiting_agreement:1,awaiting_collection:2,awaiting_receipt:1,awaiting_review:1,issues:0};}
   else if(path==='/rest/v1/rpc/delivery_offers_for_match')data=offers;
+  else if(path==='/rest/v1/rpc/delivery_booking_summary')data={contents:'Clothing',weight_kg:1,depart_date:'2026-12-15',needed_by:'2026-12-20',offers};
+  else if(path==='/rest/v1/rpc/record_delivery_engagement'){writes.push({engagement:req.postDataJSON()});data=null;}
   else if(path==='/rest/v1/rpc/propose_delivery_offer'){
    if(failMessage)return rejected('Temporary failure');
    const body=req.postDataJSON();offers=offers.map(o=>o.status==='pending'?{...o,status:'superseded'}:o);
-   offers.unshift({id:body.p_id,match_id:mid,proposer_id:uid,amount:body.p_amount,currency:body.p_currency,handover:body.p_handover,weight_kg:1,status:'pending',created_at:new Date().toISOString()});data=offers;writes.push(body);
+   offers.unshift({id:body.p_id,match_id:mid,proposer_id:uid,amount:body.p_amount,currency:body.p_currency,handover:body.p_handover,collection_date:body.p_collection_date,delivery_date:body.p_delivery_date,weight_kg:1,status:'pending',created_at:new Date().toISOString()});data=offers;writes.push(body);
   }
   else if(path==='/rest/v1/rpc/respond_delivery_offer'){
    const body=req.postDataJSON();offers=offers.map(o=>o.id===body.p_offer?{...o,status:body.p_accept?'accepted':'declined',responder_id:uid,responded_at:new Date().toISOString()}:o);if(body.p_accept)status='escrow_paid';data=offers;writes.push(body);
@@ -55,10 +60,10 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  // Block every non-local external request beyond the mocked API (no real email or telemetry).
  await page.route('**/*',async route=>{
   const host=new URL(route.request().url()).hostname;
-  if(host==='127.0.0.1'||host==='bltaaidjhpkmwnsprenu.supabase.co')return route.fallback();
+  if(host===new URL(base).hostname||host==='bltaaidjhpkmwnsprenu.supabase.co')return route.fallback();
   return route.abort();
  });
- const target='/dashboard#delivery-'+mid;
+ const target='/dashboard?via=whatsapp#delivery-'+mid;
  await page.goto(base+target);
  await page.waitForURL('**/auth?**');
  assert.equal(new URL(page.url()).searchParams.get('next'),target);
@@ -72,36 +77,42 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  await panel.getByText('Clothing',{exact:true}).waitFor();
  await page.getByRole('tab',{name:'Messages',exact:true}).click();
  const wa=page.getByRole('link',{name:'WhatsApp',exact:true});await wa.waitFor();
+ await page.screenshot({path:'/private/tmp/kifurushi-booking-card-mobile.png',fullPage:true});
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.match(new URL(await wa.getAttribute('href')).searchParams.get('text'),new RegExp('#delivery-'+mid));
- await page.getByRole('link',{name:'Confirm agreement',exact:true}).click();
- await panel.waitFor({state:'visible'});
+ await wa.click();
+ await page.getByRole('dialog',{name:'Keep your booking details together',exact:true}).waitFor();
+ assert.match(await page.getByRole('link',{name:'Continue to WhatsApp',exact:true}).getAttribute('href'),/^https:\/\/wa.me\//);
+ await page.screenshot({path:'/private/tmp/kifurushi-whatsapp-prompt-mobile.png',fullPage:true});
+ await page.getByRole('button',{name:'Agree details here',exact:true}).click();
  // Offers preserve failed drafts and require the other participant's acceptance.
- await panel.getByRole('button',{name:'Open Messages',exact:true}).click();
- await page.getByRole('button',{name:'Suggest a price',exact:true}).click();
  await page.getByLabel('Total carrying fee',{exact:true}).fill('30');
+ const pickup=new Date(Date.now()+86400000).toISOString().slice(0,10),arrival=new Date(Date.now()+3*86400000).toISOString().slice(0,10);
+ await page.getByLabel('Collection date (optional)',{exact:true}).fill(pickup);
+ await page.getByLabel('Delivery date (optional)',{exact:true}).fill(arrival);
  await page.getByLabel('Collection and delivery arrangements',{exact:true}).fill('Collect on Friday in Paris; deliver to Nairobi.');
  failMessage=true;await page.getByRole('button',{name:'Send offer',exact:true}).click();
  await page.getByRole('alert').filter({hasText:'Could not update the offer'}).waitFor();
  assert.equal(await page.getByLabel('Total carrying fee',{exact:true}).inputValue(),'30');
  failMessage=false;await page.getByRole('button',{name:'Send offer',exact:true}).click();
- await page.getByText(/Price offer · EUR/).first().waitFor();
- assert.equal(status,'accepted');assert.equal(writes.length,1);assert.equal(writes[0].p_amount,30);
+ await page.getByText('Price offer',{exact:true}).first().waitFor();
+ assert.equal(status,'accepted');const offersWritten=writes.filter(x=>x.p_amount!==undefined);assert.equal(offersWritten.length,1);assert.equal(offersWritten[0].p_amount,30);assert.equal(offersWritten[0].p_collection_date,pickup);assert.equal(offersWritten[0].p_delivery_date,arrival);assert(writes.some(x=>x.engagement?.p_kind==='whatsapp_returned'));
  assert.equal(await page.getByRole('button',{name:'Accept this price',exact:true}).count(),0);
  // A received counteroffer exposes the agreement actions.
  offers=[{...offers[0],id:'counteroffer',proposer_id:other,amount:32},...offers.map(o=>({...o,status:'superseded'}))];
- await page.reload();await page.getByRole('button',{name:'View price details',exact:true}).click();await page.getByRole('button',{name:'Accept this price',exact:true}).waitFor();
+ await page.reload();await page.getByRole('button',{name:'Booking details',exact:true}).click();await page.getByRole('button',{name:'Accept this price',exact:true}).waitFor();
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.screenshot({path:'/private/tmp/kifurushi-offer-mobile.png',fullPage:true});
  await page.setViewportSize({width:320,height:568});
  await page.getByRole('button',{name:'Suggest another price',exact:true}).click();
  await page.getByLabel('Total carrying fee',{exact:true}).fill('31');
- const dialog=page.getByRole('dialog',{name:'Agree the price',exact:true});
+ const dialog=page.getByRole('dialog',{name:'Booking summary',exact:true});
  const bounds=await dialog.boundingBox();assert(bounds.y>=0&&bounds.y+bounds.height<=568&&bounds.width<=320);
  await page.screenshot({path:'/private/tmp/kifurushi-offer-small-phone.png',fullPage:false});
  await page.getByRole('button',{name:'Cancel',exact:true}).click();
  await page.setViewportSize({width:390,height:844});
  await page.getByRole('button',{name:'Accept this price',exact:true}).click();
- await page.getByText(/Price agreed · EUR/).first().waitFor();assert.equal(status,'escrow_paid');
+ await page.getByText('Price agreed',{exact:true}).first().waitFor();assert.equal(status,'escrow_paid');
  assert.equal(await page.getByRole('button',{name:'Suggest another price',exact:true}).count(),0);
  // Same conversation can move from chat to delivery after opening a return link.
  await page.goto(base+target);await panel.waitFor({state:'visible'});
@@ -109,8 +120,14 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  await page.goto(base+'/dashboard?returnTo='+encodeURIComponent(target));
  await panel.waitFor({state:'visible'});await page.waitForURL('**#delivery-'+mid);
  await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:'/private/tmp/kifurushi-return-desktop.png',fullPage:true});
+ await page.getByRole('tab',{name:'Messages',exact:true}).click();
+ await page.screenshot({path:'/private/tmp/kifurushi-booking-card-desktop.png',fullPage:true});
+ await page.setViewportSize({width:320,height:568});
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.screenshot({path:'/private/tmp/kifurushi-booking-card-small-phone.png',fullPage:true});
+ await page.setViewportSize({width:1440,height:1000});
  // Sender receipt prompts remain truthful and don't silently confirm delivery.
- status='delivered';await page.reload();await panel.getByRole('button',{name:'Everything received',exact:true}).waitFor();
+ status='delivered';await page.reload();await page.getByRole('tab',{name:'Delivery details',exact:true}).click();await panel.getByRole('button',{name:'Everything received',exact:true}).waitFor();
  await page.getByRole('tab',{name:'Messages',exact:true}).click();
  await page.getByRole('link',{name:'Has the parcel arrived?',exact:true}).click();
  await panel.getByRole('button',{name:'Everything received',exact:true}).click();
@@ -125,6 +142,17 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  // A missing/other-account booking never silently selects an unrelated conversation.
  missing=true;await page.goto(base+target);await page.reload();
  await page.getByRole('alert').filter({hasText:'This delivery isn’t available for this account'}).waitFor();
+ // Administrator reporting stays readable on both screen sizes and recovers from failures.
+ adminMode=true;missing=false;await page.goto(base+'/admin/matching');
+ await page.getByRole('heading',{name:'From request to delivery',exact:true}).waitFor();
+ await page.getByText('WhatsApp links opened',{exact:true}).waitFor();
+ await page.screenshot({path:'/private/tmp/kifurushi-activity-desktop.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ const activity=page.locator('section[aria-labelledby="delivery-activity-title"]');
+ await activity.scrollIntoViewIfNeeded();
+ await activity.screenshot({path:'/private/tmp/kifurushi-activity-mobile.png'});
+ failMetrics=true;await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('alert').filter({hasText:'Could not load delivery activity'}).waitFor();
+ failMetrics=false;await page.getByRole('button',{name:'Refresh',exact:true}).click();await page.getByRole('alert').filter({hasText:'Could not load delivery activity'}).waitFor({state:'hidden'});
  // Magic-link request points to the return-aware URL; test API intercept prevents actual sending.
  await page.evaluate(()=>localStorage.clear());
  await page.goto(base+'/auth?mode=signin&next='+encodeURIComponent(target));

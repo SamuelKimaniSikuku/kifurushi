@@ -2,7 +2,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { escapeHtml, sendTrackedEmail } from './notifications.ts';
 
 type Stage = 'agreement' | 'contents' | 'inspection' | 'collection' | 'receipt' | 'review';
-type Candidate = { match_id: string; recipient_id: string; stage: Stage; route: string; lang: string };
+type Candidate = { match_id: string; recipient_id: string; stage: Stage; route: string; lang: string; scheduled_date?: string | null };
 const copy = {
  en: {
   agreement: ['Confirm your delivery agreement', 'Agreed on WhatsApp? Record the fee and handover arrangements in your Kifurushi chat, then confirm the agreement.', 'Confirm agreement'],
@@ -33,9 +33,11 @@ const copy = {
 export function followupEmail(candidate: Candidate) {
  const lang = candidate.lang === 'fr' || candidate.lang === 'sw' ? candidate.lang : 'en';
  const [subject, body, button] = copy[lang][candidate.stage];
+ const dateLabel = candidate.stage === 'receipt' ? {en:'Agreed delivery date',fr:'Date de livraison convenue',sw:'Tarehe ya kuwasilisha iliyokubaliwa'}[lang] : {en:'Agreed collection date',fr:'Date de collecte convenue',sw:'Tarehe ya kuchukua iliyokubaliwa'}[lang];
+ const scheduled = candidate.scheduled_date && /^\d{4}-\d{2}-\d{2}$/.test(candidate.scheduled_date) ? `<p>${dateLabel}: <b>${escapeHtml(candidate.scheduled_date)}</b></p>` : '';
  const target = candidate.stage === 'review' ? 'review' : 'delivery';
  const href = `https://www.kifurushiapp.com/dashboard#${target}-${encodeURIComponent(candidate.match_id)}`;
- return { subject, html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0b3b2e"><h1 style="font-size:24px">${subject}</h1><p><b>${escapeHtml(candidate.route)}</b></p><p style="line-height:1.6">${body}</p><a href="${href}" style="display:inline-block;background:#0b3b2e;color:white;padding:14px 20px;border-radius:12px;text-decoration:none">${button}</a></div>` };
+ return { subject, html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0b3b2e"><h1 style="font-size:24px">${subject}</h1><p><b>${escapeHtml(candidate.route)}</b></p>${scheduled}<p style="line-height:1.6">${body}</p><a href="${href}" style="display:inline-block;background:#0b3b2e;color:white;padding:14px 20px;border-radius:12px;text-decoration:none">${button}</a></div>` };
 }
 
 /** Reuse the existing job and global reminder cooldown. No sends during preview. */
@@ -55,7 +57,7 @@ export async function sendDeliveryFollowups(admin: SupabaseClient, nowNotified: 
   if (userError) throw userError;
   const email = user?.user?.email;
   if (!email || /\+test/i.test(email)) continue;
-  const content = followupEmail(candidate);
+  const content = followupEmail((fresh as Candidate[]).find(row => row.recipient_id === candidate.recipient_id && row.stage === candidate.stage)!);
   const ok = dryRun || await sendTrackedEmail(admin, {
    key: `delivery-followup/${candidate.match_id}/${candidate.stage}/${candidate.recipient_id}`,
    recipientId: candidate.recipient_id, kind: `delivery_${candidate.stage}`, matchId: candidate.match_id,

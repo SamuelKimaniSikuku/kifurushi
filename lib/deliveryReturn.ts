@@ -16,7 +16,7 @@ export function readDeliveryTarget(hash: string): { id: string; view: DeliveryVi
 }
 export function deliveryWhatsappHref(number: string, id: string, lang: Lang) {
   // The link contains only the booking ID. Access still requires a participant's sign-in.
-  const link = `https://www.kifurushiapp.com${deliveryPath(id)}`;
+  const link = `https://www.kifurushiapp.com/dashboard?via=whatsapp${deliveryPath(id).slice("/dashboard".length)}`;
   const text = {
     en: `Hi! We connected on Kifurushi. Here’s our delivery link to check the details and confirm collection or receipt: ${link}`,
     fr: `Bonjour ! Nous sommes en contact sur Kifurushi. Voici notre livraison pour consulter les détails et confirmer la collecte ou la réception : ${link}`,
