@@ -13,7 +13,7 @@ import {
 import { acceptsContents } from "./parcelContents";
 import { personSlug } from "./people";
 import { briefDeclaration, declarationSchema, type DeclarationDraft } from "./parcelSafety";
-import { parcelSchema, reviewSchema } from "./validation";
+import { parcelSchema, reviewSchema, tripCapacitySchema } from "./validation";
 
 // ---------------------------------------------------------------------------
 // Row mappers. Profile joins power the display fields (name, badge, rating).
@@ -520,6 +520,19 @@ export async function updateTrip(id: string, t: NewTrip): Promise<void> {
   if (error) throw error;
 }
 
+/** Change only the owner's total capacity; reservations remain database-managed. */
+export async function updateTripCapacity(id: string, totalKg: number): Promise<{totalKg:number;remainingKg:number}> {
+  const value = tripCapacitySchema.parse(totalKg);
+  const { data: auth } = await supabase.auth.getSession();
+  const uid = auth.session?.user.id;
+  if (!uid) throw new Error("Sign in to update your trip.");
+  const {data,error} = await supabase.from("trips").update({space_kg:value})
+    .eq("id",id).eq("traveler_id",uid).select("space_kg, remaining_kg").single();
+  if(error) throw error;
+  if(!data) throw new Error("Could not update this trip.");
+  return {totalKg:Number(data.space_kg),remainingKg:Number(data.remaining_kg)};
+}
+
 export async function updateParcel(id: string, p: NewParcel): Promise<void> {
   const declaration = declarationSchema.parse(briefDeclaration(p.description, p.declaration));
   const parcel = { ...parcelSchema.parse(p), categories: p.categories, itemCount: p.itemCount ?? null, packageType: p.packageType ?? null, weightKind: p.weightKg == null ? null : p.weightKind ?? null };
@@ -615,6 +628,7 @@ export interface MatchDetail {
   hasCode: boolean;
   parcelWeightKg: number | null;
   remainingKg: number | null;
+  tripSpaceKg?: number | null;
   requestAvailability?: "available" | "booked_elsewhere" | "unavailable" | "unknown";
   canReview?: boolean;
   canReportReceipt?: boolean;
@@ -630,7 +644,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
     .from("matches")
     .select(
       `id, trip_id, parcel_id, requester_id, status, updated_at, code_hash,
-       trip:trips!matches_trip_id_fkey(from_city, to_city, traveler_id, remaining_kg,
+       trip:trips!matches_trip_id_fkey(from_city, to_city, traveler_id, space_kg, remaining_kg,
          profile:profiles!trips_traveler_id_fkey(id, full_name)),
        parcel:parcels!matches_parcel_id_fkey(sender_id, weight_kg,
          profile:profiles!parcels_sender_id_fkey(id, full_name))`
@@ -651,6 +665,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
       to_city: string;
       traveler_id: string;
       remaining_kg: number;
+      space_kg?: number | null;
       profile: { id: string; full_name: string } | null;
     } | null;
     parcel: {
@@ -680,6 +695,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
       hasCode: !!row.code_hash,
       parcelWeightKg: parcel?.weight_kg == null ? null : Number(parcel.weight_kg),
       remainingKg: trip?.remaining_kg == null ? null : Number(trip.remaining_kg),
+      tripSpaceKg: trip?.space_kg == null ? null : Number(trip.space_kg),
     };
   });
 

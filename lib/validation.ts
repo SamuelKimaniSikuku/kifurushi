@@ -28,6 +28,10 @@ const futureDate = z.string().refine((v) => {
   return !isNaN(d.getTime()) && d >= today;
 }, "That date has already passed — pick today or a later date");
 
+// Trip capacity is stored to one decimal place. Reject finer values instead of silently rounding them.
+export const tripCapacitySchema = z.coerce.number().min(0.5).max(46)
+  .refine(n => Math.abs(n * 10 - Math.round(n * 10)) < 1e-8);
+
 export const tripSchema = z
   .object({
     fromCountry: countryCode,

@@ -35,7 +35,7 @@ const { requestWeightCopy } = require('../lib/locales/requestWeight.ts');
 const base = { id: 'pending', tripId: 'trip', parcelId: 'parcel', requesterId: 'sender',
   status: 'requested', updatedAt: '2026-10-01T00:00:00Z', role: 'traveler',
   counterpartyId: 'sender', counterpartyName: 'Sender', route: 'Nairobi → Paris',
-  hasCode: false, parcelWeightKg: 4, remainingKg: 10, requestAvailability: 'available' };
+  hasCode: false, parcelWeightKg: 4, remainingKg: 10, tripSpaceKg: 10, requestAvailability: 'available' };
 function render(overrides = {}) {
   return renderToStaticMarkup(React.createElement(MatchCard, {
     match: { ...base, ...overrides }, myUserId: 'traveler', onChanged: () => {}, defaultOpen: true,
@@ -62,8 +62,22 @@ test('known and unknown weights allow acceptance; known over-capacity estimates 
   assert.doesNotMatch(acceptButton(render({ parcelWeightKg: null, remainingKg: 0 })), /disabled/);
   const oversized = render({ parcelWeightKg: 12 });
   assert.match(acceptButton(oversized), /disabled/);
-  assert.match(oversized, /This estimate exceeds the available space/);
+  assert.match(oversized, /This parcel needs more space than is available/);
   assert.match(acceptButton(render({ remainingKg: 0 })), /disabled/);
+});
+test('capacity separates pending requests from reservations and explains a full trip', () => {
+  lang = 'en';
+  const pending = render({parcelWeightKg:0.05,remainingKg:0});
+  assert.match(pending, /50 g/);
+  assert.match(pending, /Your trip capacity/);
+  assert.match(pending, /Pending requests reserve no space/);
+  assert.match(pending, /This trip is full/);
+  assert.match(pending, /Edit capacity/);
+  assert.match(pending, /dashboard\/listings\?kind=trip/);
+  assert.match(acceptButton(pending), /disabled/);
+  assert.doesNotMatch(acceptButton(render({parcelWeightKg:0.05,tripSpaceKg:11,remainingKg:1})), /disabled/);
+  const sender = render({role:'sender',requesterId:'traveler'});
+  assert.doesNotMatch(sender, /Edit capacity|Your trip capacity/);
 });
 test('accepting unknown weight keeps a reminder in delivery details in every language', () => {
   for (lang of ['en', 'fr', 'sw']) {
@@ -73,7 +87,7 @@ test('accepting unknown weight keeps a reminder in delivery details in every lan
     for (const status of ['accepted', 'escrow_paid']) {
       const html = render({ status, parcelWeightKg: null });
       assert.ok(html.includes(requestWeightCopy[lang].acceptedUnknown));
-      assert.doesNotMatch(html, />0 kg</);
+      assert.doesNotMatch(html, /<p class="font-semibold">0 kg</);
     }
   }
   lang = 'en';

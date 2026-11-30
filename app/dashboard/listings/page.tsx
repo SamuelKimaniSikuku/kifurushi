@@ -11,6 +11,7 @@ import {fittingTrips,fittingParcels,listingHref,conversationHref,tripPromotion} 
 import {signInHref} from '@/lib/routes';
 import TripCard from '@/components/TripCard';
 import ParcelCard from '@/components/ParcelCard';
+import TripCapacity from '@/components/TripCapacity';
 
 function Listings(){
  const gate=useContactGate(); const router=useRouter(),params=useSearchParams(); const {session,loading}=useSession();
@@ -27,6 +28,7 @@ function Listings(){
  const booked=related.some(m=>['accepted','escrow_paid','picked_up','in_transit','delivered','released','disputed'].includes(m.status));
  const freshlyPosted=params.get('posted')==='1' && selected && Date.now()-Date.parse((selected.parcel??selected.trip)!.createdAt)<2*86400000;
  const canManage=selected?.status==='open'&&!booked;
+ const canFindMatches=selected?.status==='open'&&(!booked||!!selected.trip&&selected.trip.remainingKg>0);
  const suggestions=selected?.parcel?fittingTrips(selected.parcel,trips,today):[];
  const parcelSuggestions=selected?.trip?fittingParcels(selected.trip,parcels,today):[];
  const later=selected?.parcel?fittingTrips(selected.parcel,trips,today,true):[];
@@ -58,6 +60,7 @@ function Listings(){
     <div className="card p-5 sm:p-6">
      {params.get('posted')==='1'&&<p role="status" className="mb-3 text-sm font-semibold text-forest">Your {selected.kind} is posted ✓</p>}
      <h2 className="font-display text-2xl font-bold text-forest">{selected.title}</h2><p className="mt-1 text-sm text-muted">{selected.kind==='trip'?'Departure':'Needed by'} {selected.date}</p>
+     {selected.trip&&<div className="mt-4"><TripCapacity key={selected.id} tripId={selected.id} totalKg={selected.trip.spaceKg} remainingKg={selected.trip.remainingKg} canEdit={selected.status==='open'&&selected.date>=today} onChanged={()=>{void refresh().catch(()=>setError('Could not refresh your listings. Please try again.'));}}/></div>}
      {canManage&&freshlyPosted?<p className="mt-4 text-sm text-muted">{suggestions.length+parcelSuggestions.length>0?'Choose someone below to discuss the fee and handover.':'We’ll email you when a suitable new listing appears. You can also adjust your dates below.'}</p>:canManage?<><h3 className="mt-5 font-semibold">{selected.kind==='parcel'?'Still sending this parcel?':'Is this trip still available?'}</h3>
       <p className="mt-1 text-sm text-muted">{selected.date<today?'Your date has passed. Choose a new date to appear in searches again.':'Keep your listing up to date so the right people can find you.'}</p>
       <div className="mt-3 flex flex-wrap gap-2">{selected.date>=today&&<button disabled={busy} className="btn-primary" onClick={()=>manage('confirm')}>Yes, still available</button>}<Link className="btn-ghost" href={`/post/${selected.kind}?edit=${selected.id}&next=${encodeURIComponent(listingHref(selected.kind,selected.id))}`}>Change date or details</Link><button disabled={busy} className="btn-ghost" onClick={()=>manage('close')}>Close listing</button></div>
@@ -65,9 +68,9 @@ function Listings(){
      </>:<p className="mt-4 text-sm text-muted">{booked?'You have a booking. Continue in the conversation below.':'This listing is closed.'}</p>}
      {related.length>0&&<div className="mt-5 space-y-2 border-t border-line pt-4"><h3 className="font-semibold text-forest">Your conversations</h3>{related.map(m=><Link className="flex flex-wrap justify-between gap-2 rounded-xl bg-sand p-3 text-sm" href={conversationHref(m.id)} key={m.id}><span>{m.counterpartyName}</span><span className="font-semibold text-forest">{m.status==='requested'?'View request':m.status==='accepted'?'Agree details':m.status.replaceAll('_',' ')} →</span></Link>)}</div>}
     </div>
-    {canManage&&selected.date>=today&&<div className="mt-6"><h2 className="text-xl font-bold text-forest">{selected.kind==='parcel'?'Travellers for your parcel':'Parcels for your trip'}</h2>
+    {canFindMatches&&selected.date>=today&&<div className="mt-6"><h2 className="text-xl font-bold text-forest">{selected.kind==='parcel'?'Travellers for your parcel':'Parcels for your trip'}</h2>
      <p className="mt-1 text-sm text-muted">Same country route and compatible dates. Confirm pickup and delivery cities, contents and the final fee in Messages.</p>
-     {suggestions.length+parcelSuggestions.length===0?<div className="card mt-4 p-5"><h3 className="font-semibold">No suitable {selected.kind==='parcel'?'traveller':'parcel'} yet</h3><p className="mt-2 text-sm text-muted">We’ll email you when a suitable new listing is posted. You can also return here to check availability.</p>{later.length>0&&<p className="mt-3 text-sm"><strong>{later.length} traveller{later.length===1?'':'s'} leave after your deadline.</strong> If you can wait, change your date to see these options. Earliest departure: {[...later].sort((a,b)=>a.departDate.localeCompare(b.departDate))[0].departDate}.</p>}<Link className="btn-ghost mt-4" href={`/post/${selected.kind}?edit=${selected.id}&next=${encodeURIComponent(listingHref(selected.kind,selected.id))}`}>My dates are flexible</Link></div>:<div className="mt-4 grid gap-4 xl:grid-cols-2">{suggestions.map(t=><TripCard key={t.id} trip={t} working={busy} onRequest={()=>connect(t.id,selected.id)}/>)}{parcelSuggestions.map(p=><ParcelCard key={p.id} parcel={p} working={busy} onOffer={()=>connect(selected.id,p.id)}/>)}</div>}
+     {suggestions.length+parcelSuggestions.length===0?<div className="card mt-4 p-5"><h3 className="font-semibold">No suitable {selected.kind==='parcel'?'traveller':'parcel'} yet</h3><p className="mt-2 text-sm text-muted">We’ll email you when a suitable new listing is posted. You can also return here to check availability.</p>{later.length>0&&<p className="mt-3 text-sm"><strong>{later.length} traveller{later.length===1?'':'s'} leave after your deadline.</strong> If you can wait, change your date to see these options. Earliest departure: {[...later].sort((a,b)=>a.departDate.localeCompare(b.departDate))[0].departDate}.</p>}{canManage&&<Link className="btn-ghost mt-4" href={`/post/${selected.kind}?edit=${selected.id}&next=${encodeURIComponent(listingHref(selected.kind,selected.id))}`}>My dates are flexible</Link>}</div>:<div className="mt-4 grid gap-4 xl:grid-cols-2">{suggestions.map(t=><TripCard key={t.id} trip={t} working={busy} onRequest={()=>connect(t.id,selected.id)}/>)}{parcelSuggestions.map(p=><ParcelCard key={p.id} parcel={p} working={busy} onOffer={()=>connect(selected.id,p.id)}/>)}</div>}
      {selected.trip&&<button className="btn-ghost mt-4" onClick={()=>navigator.clipboard.writeText(tripPromotion(selected.trip!)).then(()=>setNotice('Trip announcement copied. Share it with a community for this route.')).catch(()=>setError('Could not copy. Use Share on the trip page.'))}>Copy trip announcement</button>}
     </div>}
    </>}</section>

@@ -1,0 +1,36 @@
+import type { Lang } from "../i18n";
+
+const en = {
+ title: "Your trip capacity", total: "Total", reserved: "Reserved", available: "Available",
+ rule: "Pending requests reserve no space. Accepted bookings reserve their declared weight.",
+ edit: "Edit capacity", label: "Total space you can carry (kg)",
+ help: "Include the kilos already reserved. Only add space you can actually carry.",
+ save: "Save capacity", cancel: "Cancel", saved: "Capacity updated.",
+ invalid: "Enter 0.5–46 kg, using up to one decimal place.",
+ belowReserved: "Total capacity cannot be less than the weight already reserved.",
+ failed: "Could not save capacity. Refresh the details and try again.",
+ full: "This trip is full. Add capacity if you have more space, or review your accepted bookings.",
+ shortfall: "This parcel needs more space than is available. You can revise your capacity if you have extra room.",
+ review: "View bookings", unavailable: "Capacity details are unavailable. Refresh before making changes.",
+};
+export const capacityCopy: Record<Lang, typeof en> = {
+ en,
+ fr: { title: "Capacité de votre trajet", total: "Total", reserved: "Réservé", available: "Disponible",
+  rule: "Les demandes en attente ne réservent aucune place. Les réservations acceptées réservent le poids déclaré.",
+  edit: "Modifier la capacité", label: "Poids total que vous pouvez transporter (kg)", help: "Incluez les kilos déjà réservés. Ajoutez uniquement la place que vous pouvez réellement offrir.",
+  save: "Enregistrer la capacité", cancel: "Annuler", saved: "Capacité mise à jour.", invalid: "Indiquez entre 0,5 et 46 kg, avec au plus une décimale.",
+  belowReserved: "La capacité totale ne peut pas être inférieure au poids déjà réservé.", failed: "Impossible d’enregistrer la capacité. Actualisez les détails et réessayez.",
+  full: "Ce trajet est complet. Ajoutez de la capacité si vous avez de la place, ou vérifiez vos réservations acceptées.",
+  shortfall: "Ce colis nécessite plus de place que celle disponible. Modifiez votre capacité si vous avez de la place supplémentaire.",
+  review: "Voir les réservations", unavailable: "Capacité indisponible. Actualisez les détails avant toute modification.",
+ },
+ sw: { title: "Nafasi ya safari yako", total: "Jumla", reserved: "Imehifadhiwa", available: "Iliyobaki",
+  rule: "Maombi yanayosubiri hayahifadhi nafasi. Nafasi huhifadhiwa kwa uzito uliotajwa baada ya ombi kukubaliwa.",
+  edit: "Badilisha nafasi", label: "Jumla ya kilo unazoweza kubeba", help: "Jumuisha kilo zilizohifadhiwa tayari. Ongeza nafasi unayoweza kubeba tu.",
+  save: "Hifadhi nafasi", cancel: "Ghairi", saved: "Nafasi imesasishwa.", invalid: "Weka kilo 0.5–46, ukitumia hadi desimali moja.",
+  belowReserved: "Jumla haiwezi kuwa chini ya uzito uliohifadhiwa tayari.", failed: "Imeshindwa kuhifadhi nafasi. Sasisha maelezo na ujaribu tena.",
+  full: "Safari hii imejaa. Ongeza nafasi ikiwa unayo, au kagua maombi uliyokubali.",
+  shortfall: "Kifurushi hiki kinahitaji nafasi zaidi ya iliyobaki. Badilisha nafasi yako ikiwa unaweza kubeba zaidi.",
+  review: "Angalia maombi yaliyokubaliwa", unavailable: "Maelezo ya nafasi hayapatikani. Sasisha kabla ya kubadilisha.",
+ },
+};
