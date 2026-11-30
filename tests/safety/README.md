@@ -147,6 +147,13 @@ It does not reclassify existing parcels or change declaration snapshots.
 The parcel browser test also covers editable examples, manual packaging changes,
 the public preview, and traveller-specific item restrictions in quick requests.
 
+Trip capacity can be revised from delivery details or My listings. This uses the
+existing owner-only `space_kg` update; no migration is required. The request-weight
+SQL test checks that capacity edits preserve reservations, cannot go below them,
+and cannot be made by another member. `tests/browser/trip-capacity.cjs` covers a
+full trip, failed-save retry, adding space, accepting a 50 g request and continuing
+to show matching parcels after a booking. All browser writes are mocked.
+
 ## Pending requests for already-booked parcels
 
 Apply `20261109104216_match_listing_context.sql` before deploying the app. It

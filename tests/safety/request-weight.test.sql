@@ -68,4 +68,12 @@ select public.save_parcel(:'payload'::jsonb || '{"toCountry":"GB","toCity":"Lond
 select test.denied(format('insert into public.matches(trip_id,parcel_id,requester_id) values(%L,%L,%L)','40000000-0000-4000-8000-000000000004',:'wrong_route_id','10000000-0000-4000-8000-000000000001'),'row-level security','route mismatch remains forbidden');
 select public.save_parcel(:'payload'::jsonb || jsonb_build_object('neededBy',(current_date+1)::text),'[{"description":"Document in an envelope"}]',ARRAY[]::text[],true) as wrong_date_id \gset
 select test.denied(format('insert into public.matches(trip_id,parcel_id,requester_id) values(%L,%L,%L)','40000000-0000-4000-8000-000000000004',:'wrong_date_id','10000000-0000-4000-8000-000000000001'),'row-level security','date mismatch remains forbidden');
+-- The owner can revise total space without resetting accepted reservations.
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+update public.trips set space_kg=10 where id='40000000-0000-4000-8000-000000000004';
+select test.ok((select booked_kg=1.025 and remaining_kg=8.975 from public.trips where id='40000000-0000-4000-8000-000000000004'),'extra total capacity preserves accepted bookings and makes only the extra space available');
+select test.denied($q$update public.trips set space_kg=1 where id='40000000-0000-4000-8000-000000000004'$q$,'reserved weight','capacity cannot drop below accepted bookings');
+select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',true);
+update public.trips set space_kg=20 where id='40000000-0000-4000-8000-000000000004';
+select test.ok((select space_kg=10 from public.trips where id='40000000-0000-4000-8000-000000000004'),'another member cannot revise traveller capacity');
 rollback;

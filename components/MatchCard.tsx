@@ -27,6 +27,9 @@ import { bookingCopy } from "@/lib/locales/booking";
 import { deliveryPath, readDeliveryTarget, deliveryWhatsappHref, nextDeliveryAction } from "@/lib/deliveryReturn";
 import { deliveryReturnCopy } from "@/lib/locales/deliveryReturn";
 import MatchSafety from "@/components/MatchSafety";
+import TripCapacity from "@/components/TripCapacity";
+import { capacityCopy } from "@/lib/locales/capacity";
+import { displayWeight } from "@/lib/parcelContents";
 
 import { inboxCopy } from "@/lib/locales/inbox";
 import { CHAT_READ_CHANGED, CHAT_READ_PREFIX, readChatMarker as readMarker, writeChatMarker as writeMarker, summarizeConversation, type ConversationSummary } from "@/lib/inbox";
@@ -530,6 +533,8 @@ export default function MatchCard({
 
       {deliveryStatus}
 
+      {isTraveler && !ended && !done && <TripCapacity key={match.tripId} tripId={match.tripId} totalKg={match.tripSpaceKg} remainingKg={match.remainingKg} onChanged={onChanged} showBookings />}
+
       {!match.receiptOutcome && !reportHold && (inspection || (!done && !ended)) && <div className="space-y-3 rounded-xl bg-sand p-4">
       <h3 className="text-sm font-semibold text-forest">{d.nextStep}</h3>
       {inspection}
@@ -538,12 +543,12 @@ export default function MatchCard({
       {!done && !ended && (
         <div className="space-y-3">
           {match.status === "requested" && <div className="rounded-xl bg-sand p-3 text-sm">
-            {match.parcelWeightKg != null && <p className="font-semibold">{match.parcelWeightKg} kg</p>}
+            {match.parcelWeightKg != null && <p className="font-semibold">{displayWeight(match.parcelWeightKg)}</p>}
             {unavailableRequest ? <p className="mt-1 text-sm text-muted">{unavailableHelp}</p> : !requestAvailable ?
               <p className="mt-1 text-sm text-muted">{weightText.detailsUnavailable}</p> : <>
               {match.parcelWeightKg == null && <p className="font-semibold">{weightText.toAgree}</p>}
               {match.parcelWeightKg == null && <p className="mt-1 text-xs text-muted">{weightText.pending}</p>}
-              {exceedsAvailableSpace && <p className="mt-1 text-xs text-muted">{weightText.capacityPending}</p>}
+              {exceedsAvailableSpace && <p className="mt-1 text-sm text-muted">{isTraveler ? (match.remainingKg! <= 0 ? capacityCopy[lang].full : capacityCopy[lang].shortfall) : weightText.capacityPending}</p>}
             </>}
             <div className="mt-2 flex flex-wrap gap-3">
               {!isTraveler && requestAvailable && <Link href={`/post/parcel?edit=${match.parcelId}&next=%2Fdashboard%23deliveries`} className="font-semibold text-forest underline">{weightText.edit}</Link>}

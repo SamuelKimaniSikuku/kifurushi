@@ -45,7 +45,7 @@ Module._load = originalLoad;
 function match(id, role = 'traveler', status = 'escrow_paid', requester = other) {
   return { id, status, requester_id: requester, trip_id: 'trip-' + id, parcel_id: 'parcel-' + id,
     updated_at: '2026-10-15T10:00:00Z', code_hash: null,
-    trip: { from_city: 'Paris', to_city: 'Nairobi', remaining_kg: 9, traveler_id: role === 'traveler' ? uid : other,
+    trip: { from_city: 'Paris', to_city: 'Nairobi', space_kg: 10, remaining_kg: 9, traveler_id: role === 'traveler' ? uid : other,
       profile: { id: role === 'traveler' ? uid : other, full_name: 'Traveller' } },
     parcel: { sender_id: role === 'sender' ? uid : other, weight_kg: 1,
       profile: { id: role === 'sender' ? uid : other, full_name: 'Sender' } } };
@@ -147,6 +147,7 @@ test('fresh context preserves truly unknown weight and overrides stale joined de
   const [detail] = await fetchMyMatches();
   assert.equal(detail.parcelWeightKg, null);
   assert.equal(detail.remainingKg, 0);
+  assert.equal(detail.tripSpaceKg, 10);
   assert.equal(detail.requestAvailability, 'available');
   feedback[0].parcel_weight_kg = '0.075';
   assert.equal((await fetchMyMatches())[0].parcelWeightKg, 0.075);
