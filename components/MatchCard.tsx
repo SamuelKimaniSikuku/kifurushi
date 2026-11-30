@@ -28,6 +28,8 @@ import { deliveryPath, readDeliveryTarget, deliveryWhatsappHref, nextDeliveryAct
 import { deliveryReturnCopy } from "@/lib/locales/deliveryReturn";
 import MatchSafety from "@/components/MatchSafety";
 import TripCapacity from "@/components/TripCapacity";
+import AcceptWithCapacity from "@/components/AcceptWithCapacity";
+import { capacityForAcceptance } from "@/lib/tripCapacity";
 import { capacityCopy } from "@/lib/locales/capacity";
 import { displayWeight } from "@/lib/parcelContents";
 
@@ -240,6 +242,9 @@ export default function MatchCard({
   const isTraveler = match.role === "traveler";
   // The side that did not initiate answers the request.
   const canRespond = match.requesterId !== myUserId;
+  const [confirmCapacity,setConfirmCapacity] = useState(false);
+  const capacityToAccept = isTraveler && canRespond && requestAvailable && exceedsAvailableSpace
+    ? capacityForAcceptance(match.tripSpaceKg,match.remainingKg,match.parcelWeightKg) : null;
   const done = match.status === "released";
   const ended = TERMINAL_NEGATIVE.includes(match.status);
   const inTransit = match.status === "picked_up" || match.status === "in_transit";
@@ -549,6 +554,7 @@ export default function MatchCard({
               {match.parcelWeightKg == null && <p className="font-semibold">{weightText.toAgree}</p>}
               {match.parcelWeightKg == null && <p className="mt-1 text-xs text-muted">{weightText.pending}</p>}
               {exceedsAvailableSpace && <p className="mt-1 text-sm text-muted">{isTraveler ? (match.remainingKg! <= 0 ? capacityCopy[lang].full : capacityCopy[lang].shortfall) : weightText.capacityPending}</p>}
+              {capacityToAccept != null && <p className="mt-2 text-sm font-semibold text-forest">{capacityCopy[lang].acceptHint}</p>}
             </>}
             <div className="mt-2 flex flex-wrap gap-3">
               {!isTraveler && requestAvailable && <Link href={`/post/parcel?edit=${match.parcelId}&next=%2Fdashboard%23deliveries`} className="font-semibold text-forest underline">{weightText.edit}</Link>}
@@ -568,10 +574,8 @@ export default function MatchCard({
                 <div className="flex flex-wrap gap-2">
                 <button
                   className="btn-primary min-h-[44px]"
-                  disabled={busy || !requestAvailable || exceedsAvailableSpace}
-                  onClick={() =>
-                    act(() => respondMatch(match.id, true), weightText.acceptError)
-                  }
+                  disabled={busy || !requestAvailable || (exceedsAvailableSpace && capacityToAccept == null)}
+                  onClick={() => capacityToAccept != null ? setConfirmCapacity(true) : act(() => respondMatch(match.id, true), weightText.acceptError)}
                 >
                   Accept request
                 </button>
@@ -585,6 +589,7 @@ export default function MatchCard({
                   Decline
                 </button>
                 </div>
+                {confirmCapacity && capacityToAccept != null && <AcceptWithCapacity match={match} minimum={capacityToAccept} onClose={()=>setConfirmCapacity(false)} onAccepted={()=>{setConfirmCapacity(false);onChanged();}}/>}
                 {/* The chat below is open already — accepting is not the only
                     way to start talking, and people assume it is. */}
                 {requestAvailable && <p className="mt-2 text-xs text-muted">{t.browse.askFirst}</p>}

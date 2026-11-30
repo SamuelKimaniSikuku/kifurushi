@@ -12,6 +12,10 @@ const en = {
  full: "This trip is full. Add capacity if you have more space, or review your accepted bookings.",
  shortfall: "This parcel needs more space than is available. You can revise your capacity if you have extra room.",
  review: "View bookings", unavailable: "Capacity details are unavailable. Refresh before making changes.",
+ confirmTitle: "Confirm space for this parcel", confirmHelp: "Your listed space is full or too small. Confirm the new total you can carry, then accept this request.",
+ parcel: "This parcel", confirmAccept: "Confirm space and accept", minimumCapacity: "Enter at least {kg} kg, up to 46 kg, using one decimal place.",
+ acceptFailed: "Could not confirm acceptance. Refresh the request to check its status before trying again.",
+ acceptHint: "Tap Accept request to confirm extra space and accept together.",
 };
 export const capacityCopy: Record<Lang, typeof en> = {
  en,
@@ -23,6 +27,9 @@ export const capacityCopy: Record<Lang, typeof en> = {
   full: "Ce trajet est complet. Ajoutez de la capacité si vous avez de la place, ou vérifiez vos réservations acceptées.",
   shortfall: "Ce colis nécessite plus de place que celle disponible. Modifiez votre capacité si vous avez de la place supplémentaire.",
   review: "Voir les réservations", unavailable: "Capacité indisponible. Actualisez les détails avant toute modification.",
+  confirmTitle: "Confirmer la place pour ce colis", confirmHelp: "La place annoncée est insuffisante. Confirmez le nouveau poids total que vous pouvez transporter, puis acceptez la demande.",
+  parcel: "Ce colis", confirmAccept: "Confirmer la place et accepter", minimumCapacity: "Indiquez au moins {kg} kg, jusqu’à 46 kg, avec une décimale.",
+  acceptFailed: "Impossible de confirmer. Actualisez la demande pour vérifier son statut avant de réessayer.", acceptHint: "Appuyez sur Accepter la demande pour confirmer la place supplémentaire et accepter ensemble.",
  },
  sw: { title: "Nafasi ya safari yako", total: "Jumla", reserved: "Imehifadhiwa", available: "Iliyobaki",
   rule: "Maombi yanayosubiri hayahifadhi nafasi. Nafasi huhifadhiwa kwa uzito uliotajwa baada ya ombi kukubaliwa.",
@@ -32,5 +39,8 @@ export const capacityCopy: Record<Lang, typeof en> = {
   full: "Safari hii imejaa. Ongeza nafasi ikiwa unayo, au kagua maombi uliyokubali.",
   shortfall: "Kifurushi hiki kinahitaji nafasi zaidi ya iliyobaki. Badilisha nafasi yako ikiwa unaweza kubeba zaidi.",
   review: "Angalia maombi yaliyokubaliwa", unavailable: "Maelezo ya nafasi hayapatikani. Sasisha kabla ya kubadilisha.",
+  confirmTitle: "Thibitisha nafasi ya kifurushi hiki", confirmHelp: "Nafasi uliyoweka haitoshi. Thibitisha jumla mpya unayoweza kubeba, kisha ukubali ombi.",
+  parcel: "Kifurushi hiki", confirmAccept: "Thibitisha nafasi na ukubali", minimumCapacity: "Weka angalau kilo {kg}, hadi kilo 46, kwa desimali moja.",
+  acceptFailed: "Imeshindwa kuthibitisha. Sasisha ombi ukague hali yake kabla ya kujaribu tena.", acceptHint: "Bonyeza Kubali ombi ili uthibitishe nafasi ya ziada na ukubali pamoja.",
  },
 };

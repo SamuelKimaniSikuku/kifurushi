@@ -52,7 +52,7 @@ test('booked request shows saved weight and explanation without false weight or 
   assert.match(html, /Write a message/);
   assert.match(html, />Decline</);
 });
-test('known and unknown weights allow acceptance; known over-capacity estimates still explain the block', () => {
+test('known and unknown weights allow acceptance; travellers can explicitly confirm extra capacity', () => {
   lang = 'en';
   assert.doesNotMatch(acceptButton(render()), /disabled/);
   const unknown = render({ parcelWeightKg: null });
@@ -61,9 +61,12 @@ test('known and unknown weights allow acceptance; known over-capacity estimates 
   assert.match(unknown, /You can accept now and agree the weight in Messages/);
   assert.doesNotMatch(acceptButton(render({ parcelWeightKg: null, remainingKg: 0 })), /disabled/);
   const oversized = render({ parcelWeightKg: 12 });
-  assert.match(acceptButton(oversized), /disabled/);
+  assert.doesNotMatch(acceptButton(oversized), /disabled/);
   assert.match(oversized, /This parcel needs more space than is available/);
-  assert.match(acceptButton(render({ remainingKg: 0 })), /disabled/);
+  assert.doesNotMatch(acceptButton(render({ remainingKg: 0 })), /disabled/);
+  assert.match(acceptButton(render({remainingKg:0,role:'sender',requesterId:'other'})), /disabled/);
+  assert.match(acceptButton(render({remainingKg:0,tripSpaceKg:null})), /disabled/);
+  assert.match(acceptButton(render({remainingKg:0,tripSpaceKg:46})), /disabled/);
 });
 test('capacity separates pending requests from reservations and explains a full trip', () => {
   lang = 'en';
@@ -74,7 +77,8 @@ test('capacity separates pending requests from reservations and explains a full 
   assert.match(pending, /This trip is full/);
   assert.match(pending, /Edit capacity/);
   assert.match(pending, /dashboard\/listings\?kind=trip/);
-  assert.match(acceptButton(pending), /disabled/);
+  assert.doesNotMatch(acceptButton(pending), /disabled/);
+  assert.match(pending, /Tap Accept request to confirm extra space/);
   assert.doesNotMatch(acceptButton(render({parcelWeightKg:0.05,tripSpaceKg:11,remainingKg:1})), /disabled/);
   const sender = render({role:'sender',requesterId:'traveler'});
   assert.doesNotMatch(sender, /Edit capacity|Your trip capacity/);

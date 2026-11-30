@@ -939,6 +939,12 @@ export async function advanceMatch(matchId: string): Promise<void> {
   if (error) throw error;
 }
 
+export async function acceptMatchWithCapacity(matchId: string, totalKg: number): Promise<void> {
+  const value = tripCapacitySchema.parse(totalKg);
+  const {error} = await supabase.rpc("accept_match_with_capacity", {p_match_id:matchId,p_total_kg:value});
+  if(error) throw error;
+}
+
 /**
  * Traveller shortcut: jump from any post-acceptance stage straight to
  * 'delivered'. Real handovers often outrun the status ladder; the receiver's

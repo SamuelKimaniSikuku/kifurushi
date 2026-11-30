@@ -36,6 +36,11 @@ const base=process.env.KIFURUSHI_TEST_BASE||'http://127.0.0.1:3119';
   else if(path==='/rest/v1/rpc/delivery_booking_summary')data={contents:'Certificate',weight_kg:.05,depart_date:future,needed_by:future,offers:[]};
   else if(path==='/rest/v1/rpc/delivery_offers_for_match')data=[];
   else if(path==='/rest/v1/rpc/respond_match'){assert.equal(req.postDataJSON().p_accept,true);assert(total-reserved>=.05);status='accepted';reserved=10.05;data={id:mid,status};writes.push({accepted:true});}
+  else if(path==='/rest/v1/rpc/accept_match_with_capacity'){
+   const body=req.postDataJSON();writes.push({combined:body});assert.equal(body.p_match_id,mid);assert(body.p_total_kg>=10.1);
+   if(fail)return route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({message:'Temporary failure'})});
+   total=body.p_total_kg;reserved=10.05;status='accepted';data={id:mid,status};
+  }
   else if(path==='/rest/v1/parcel_declarations')data=url.searchParams.get('parcel_id')?.startsWith('in.')?[]:null;
   else if(path==='/rest/v1/match_safety_refusals'||path==='/rest/v1/contact_details'||path==='/rest/v1/verifications')data=null;
   else if(path.startsWith('/rest/v1/rpc/'))data=false;
@@ -45,7 +50,7 @@ const base=process.env.KIFURUSHI_TEST_BASE||'http://127.0.0.1:3119';
  await page.goto(base+'/dashboard#delivery-'+mid);
  const panel=page.locator('#details-panel-'+mid);await panel.getByText('This trip is full.',{exact:false}).waitFor();
  const capacity=panel.getByRole('region',{name:'Your trip capacity'});
- assert(await panel.getByRole('button',{name:'Accept request',exact:true}).isDisabled());assert.match(await capacity.innerText(),/Reserved\s+10 kg\s+Available\s+0 kg/);
+ assert(!await panel.getByRole('button',{name:'Accept request',exact:true}).isDisabled());assert.match(await capacity.innerText(),/Reserved\s+10 kg\s+Available\s+0 kg/);
  await capacity.getByRole('button',{name:'Edit capacity',exact:true}).click();
  const input=capacity.getByLabel('Total space you can carry (kg)',{exact:true});await input.fill('9');await capacity.getByRole('button',{name:'Save capacity',exact:true}).click();
  await capacity.getByText('Total capacity cannot be less than the weight already reserved.').waitFor();assert.equal(writes.length,0);
@@ -61,7 +66,21 @@ const base=process.env.KIFURUSHI_TEST_BASE||'http://127.0.0.1:3119';
  // Editing from My listings keeps matching available after a booking.
  const listingCapacity=page.getByRole('region',{name:'Your trip capacity'});await listingCapacity.getByRole('button',{name:'Edit capacity',exact:true}).click();await listingCapacity.getByLabel('Total space you can carry (kg)',{exact:true}).fill('12');await listingCapacity.getByRole('button',{name:'Save capacity',exact:true}).click();await listingCapacity.getByText('Capacity updated.',{exact:true}).waitFor();
  assert.equal(total,12);assert(writes.filter(w=>w.space_kg).every(w=>Object.keys(w).length===1));
- role='sender';await page.goto(base+'/dashboard#delivery-'+mid);await page.locator('#details-panel-'+mid).waitFor();assert.equal(await page.getByRole('button',{name:'Edit capacity',exact:true}).count(),0);
- assert.deepEqual(errors,[]);console.log('PASS: full trip, owner-only capacity editing, failed-save retry, accepted reservations preserved, 50 g acceptance after adding room, mobile/desktop and remaining-space suggestions. All writes mocked.');
+ // A full trip can now be accepted directly, with explicit confirmation of extra space.
+ total=10;reserved=10;status='requested';await page.goto(base+'/dashboard#delivery-'+mid);
+ await panel.getByRole('button',{name:'Accept request',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Confirm space for this parcel',exact:true});await dialog.waitFor();
+ const confirmed=dialog.getByLabel('Total space you can carry (kg)',{exact:true});assert.equal(await confirmed.inputValue(),'10.1');
+ const before=writes.length;await dialog.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(writes.length,before);assert.equal(total,10);assert.equal(status,'requested');
+ await panel.getByRole('button',{name:'Accept request',exact:true}).click();await dialog.waitFor();
+ await page.setViewportSize({width:320,height:700});await dialog.screenshot({path:'/private/tmp/kifurushi-accept-capacity-mobile.png'});assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
+ await page.setViewportSize({width:1440,height:1000});await dialog.screenshot({path:'/private/tmp/kifurushi-accept-capacity-desktop.png'});
+ await confirmed.fill('10');await dialog.getByRole('button',{name:'Confirm space and accept',exact:true}).click();await dialog.getByRole('alert').waitFor();assert.equal(writes.length,before);
+ await confirmed.fill('10.1');fail=true;await dialog.getByRole('button',{name:'Confirm space and accept',exact:true}).click();await dialog.getByText('Could not confirm acceptance.',{exact:false}).waitFor();assert.equal(total,10);assert.equal(status,'requested');
+ fail=false;await dialog.getByRole('button',{name:'Confirm space and accept',exact:true}).click();await dialog.waitFor({state:'hidden'});
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Your trip capacity"]')?.textContent.includes('10.05 kg'));
+ assert.equal(status,'accepted');assert.equal(total,10.1);assert.match(await capacity.innerText(),/Reserved\s+10.05 kg\s+Available\s+0.05 kg/);
+ role='sender';await page.reload();await page.locator('#details-panel-'+mid).waitFor();assert.equal(await page.getByRole('button',{name:'Edit capacity',exact:true}).count(),0);
+ assert.deepEqual(errors,[]);console.log('PASS: full-trip acceptance confirmation, cancellation without writes, combined-action retry, capacity editing, ownership, preserved reservations, 50 g acceptance, mobile/desktop and matching. All writes mocked.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

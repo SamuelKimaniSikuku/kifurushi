@@ -8,7 +8,16 @@ const load=Module._load;
 Module._load=function(r,p,i){if(r==='./supabase'&&p?.filename.endsWith('/lib/db.ts'))return {supabase:client};return load.call(this,r,p,i);};
 const {updateTripCapacity}=require('../lib/db.ts');
 const {tripCapacitySchema}=require('../lib/validation.ts');
+const {capacityForAcceptance}=require('../lib/tripCapacity.ts');
 Module._load=load;
+test('extra capacity preserves booked weight and rounds up only to the stored precision',()=>{
+ assert.equal(capacityForAcceptance(10,0,.05),10.1);
+ assert.equal(capacityForAcceptance(10,.02,.05),10.1);
+ assert.equal(capacityForAcceptance(10,0,.1),10.1);
+ assert.equal(capacityForAcceptance(10,1,1.05),10.1);
+ assert.equal(capacityForAcceptance(10,1,.05),10);
+ for(const args of [[46,0,.05],[null,0,.05],[10,null,.05],[10,0,null],[10,11,1],[10,0,Infinity],[10,0,-1]])assert.equal(capacityForAcceptance(...args),null);
+});
 test('capacity edits only the owner total; reservation columns are never written',async()=>{
  assert.deepEqual(await updateTripCapacity('trip',11),{totalKg:11,remainingKg:1});
  assert.deepEqual(write,{table:'trips',values:{space_kg:11},filters:{id:'trip',traveler_id:'traveller'},columns:'space_kg, remaining_kg'});
