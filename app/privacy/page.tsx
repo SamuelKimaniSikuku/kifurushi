@@ -131,8 +131,8 @@ export default function PrivacyPage() {
                 basis="Performance of a contract; legal obligation for accounting"
               />
               <Row
-                what="Technical failure logs"
-                why="So we find out when something breaks for you instead of waiting for a complaint."
+                what="Technical failure logs and delivery activity"
+                why="To find problems and help people complete deliveries. For signed-in booking visits, WhatsApp link clicks and returns, we record the booking, member, action type and first/last action times. These operational counts do not include WhatsApp messages, phone numbers or cross-site browsing."
                 basis="Legitimate interest in a working service"
               />
             </tbody>

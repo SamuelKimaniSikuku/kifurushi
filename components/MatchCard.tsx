@@ -181,6 +181,7 @@ export default function MatchCard({
   const weightText = requestWeightCopy[lang];
   const inboxText = inboxCopy[lang];
   const returnText = deliveryReturnCopy[lang];
+  const [offerRequest, setOfferRequest] = useState(0);
   const [linkState, setLinkState] = useState<"" | "copied" | "failed">("");
   const d = deliveryCopy[lang];
   const requestAvailable = match.requestAvailability === "available";
@@ -470,15 +471,14 @@ export default function MatchCard({
 
       <MatchSafety match={match} myUserId={myUserId} onChanged={onChanged} onReady={setInspectionReady} onMessage={() => { chooseView("messages"); document.getElementById(`messages-tab-${match.id}`)?.focus({ preventScroll: true }); }}>
       {({ inspection, parcelDetails, refusal, progress }) => <>
-      {conversation && activeView === "messages" && <div className="shrink-0 border-b border-line bg-sand/60 px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-muted">{returnText.next}</span>
-          <a href={match.canReview && (done || match.receiptOutcome) && !reportHold ? `#review-${match.id}` : deliveryPath(match.id)}
-            className="inline-flex min-h-11 items-center rounded-lg bg-forest px-3 text-sm font-semibold text-white">
-            {returnText.actions[nextDeliveryAction(match, myUserId, progress, reportHold)]}
-          </a>
-        </div>
-      </div>}
+      <DeliveryOffer key={match.id} match={match} myUserId={myUserId}
+        paused={reportHold || !!match.receiptOutcome || !!progress?.refused}
+        refreshKey={messages[messages.length - 1]?.id ?? ""}
+        action={nextDeliveryAction(match, myUserId, progress, reportHold)}
+        actionHref={match.canReview && (done || match.receiptOutcome) && !reportHold ? `#review-${match.id}` : deliveryPath(match.id)}
+        openRequest={offerRequest}
+        whatsappUrl={waNumber && !ended && !done ? deliveryWhatsappHref(waNumber, match.id, lang) : undefined}
+        onChanged={() => { reloadMessages(); onChanged(); }} />
       {chatVisible && <div role="tablist" aria-label={d.sections} className={`flex shrink-0 gap-5 border-b border-line ${conversation ? "px-4" : "mt-5"}`}>
         {(["messages", "details"] as const).map((tab) => <button
           key={tab} id={`${tab}-tab-${match.id}`} type="button" role="tab"
@@ -500,20 +500,6 @@ export default function MatchCard({
       </div>}
       {chatVisible && <div ref={chatPanelRef} id={`messages-panel-${match.id}`} role="tabpanel" aria-labelledby={`messages-tab-${match.id}`} hidden={activeView !== "messages"} tabIndex={0} className={`${conversation ? "conversation-messages" : "pt-4"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf`}>
       {reportHold && <button type="button" onClick={() => chooseView("details")} className="mb-2 rounded-lg bg-warn-bg p-2 text-left text-xs text-warn">{inboxText.hold}</button>}
-      {waNumber && !ended && !done && (
-        <div className="mb-2 shrink-0"><a
-          href={deliveryWhatsappHref(waNumber, match.id, lang)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-success underline"
-        >
-          <MessageSquare className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-          WhatsApp
-        </a><p className="text-xs text-muted">{returnText.whatsappHint}</p></div>
-      )}
-
-      <DeliveryOffer key={match.id} matchId={match.id} status={match.status} myUserId={myUserId} weight={match.parcelWeightKg ?? null} paused={reportHold || !!match.receiptOutcome || !!progress?.refused} refreshKey={messages[messages.length - 1]?.id ?? ""} onChanged={() => { reloadMessages(); onChanged(); }} />
-
       {messagesLoading && <p role="status" className="p-3 text-sm text-muted">{inboxText.loading}</p>}
       {messagesError && <p role="alert" className="p-3 text-sm text-danger">{inboxText.failed} <button type="button" className="underline" onClick={reloadMessages}>{inboxText.retry}</button></p>}
       {/* Closed requests retain a read-only record. */}
@@ -611,7 +597,7 @@ export default function MatchCard({
 
           {match.status === "accepted" && <>
             <p className="text-sm text-muted">{bookingCopy[lang].reviewOffer}</p>
-            <button type="button" className="btn-primary min-h-11" onClick={() => chooseView("messages")}>{bookingCopy[lang].openMessages}</button>
+            <button type="button" className="btn-primary min-h-11" onClick={() => setOfferRequest(n => n + 1)}>{bookingCopy[lang].reviewOfferButton}</button>
           </>}
 
           {match.status === "escrow_paid" && isTraveler && inspectionReady && !reportHold && (

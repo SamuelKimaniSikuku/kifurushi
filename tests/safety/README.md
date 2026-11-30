@@ -99,6 +99,47 @@ requirements, all delivery shortcuts, immutable records, frozen journey details,
 capacity release, refusal retries, support holds and legacy delivery completion.
 No production customer records are changed by this suite.
 
+## Booking engagement and agreed dates
+
+Apply `20261130111750_delivery_engagement.sql` before the frontend, then redeploy
+`listing-nudges` with its existing hook-secret authentication. No new secrets,
+cron jobs or messaging providers are required. Existing offer calls still work:
+the collection and delivery date arguments default to NULL. Dates are optional
+and become agreed only when the other participant accepts the offer.
+
+The compact booking card reuses existing confirmation and safety actions.
+WhatsApp stays available after acceptance; a prompt offers to record the terms
+first. Links return to the specific booking through password or email sign-in.
+The existing email reminder worker uses agreed dates when present, otherwise
+listing dates, and skips completed actions, holds, restricted accounts and
+recent agreement conversations. The existing per-recipient cooldown and
+per-booking/stage deduplication still apply. This does not send WhatsApp messages.
+
+The admin activity panel requires administrator status and AAL2 on the server.
+Its delivery funnel uses requests created in the last 30 days; needs-help counts
+include older active bookings. WhatsApp clicks/returns count distinct bookings,
+not messages or deliveries. No WhatsApp message contents, phone numbers, IPs or
+tracking cookies are collected. Older records can have missing intermediate
+steps; a received parcel with a stale status must not be asked to agree again.
+
+Use a separate fresh local database for the combined schema and regression suite:
+
+```sh
+psql -v ON_ERROR_STOP=1 -d kifurushi_engagement_test \
+  -f tests/safety/engagement-bootstrap.sql \
+  -f tests/safety/delivery-engagement.test.sql \
+  -f tests/safety/delivery-feedback.test.sql \
+  -f tests/safety/parcel-contents.test.sql
+```
+
+`tests/browser/delivery-return.cjs` exercises a production build on port 3119,
+with all customer API responses replaced by synthetic data. It covers mobile
+and desktop layouts, the WhatsApp prompt, optional dates, failed/retried offers,
+counteroffers, authenticated return links, explicit receipt confirmation,
+holds, wrong accounts, and the administrator panel. It sends no real emails or
+WhatsApp messages. Set `PLAYWRIGHT_MODULE` to the installed Playwright package
+when it is not available on the normal module path.
+
 ## Pending requests for already-booked parcels
 
 Apply `20261109104216_match_listing_context.sql` before deploying the app. It
