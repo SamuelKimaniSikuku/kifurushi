@@ -1,5 +1,4 @@
 "use client";
-import { parcelContentsCopy } from "@/lib/locales/parcelContents";
 import { acceptsContents } from "@/lib/parcelContents";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -7,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Plane, RefreshCw } from "lucide-react";
 import ParcelCard from "@/components/ParcelCard";
+import ParcelOfferMismatch from "@/components/ParcelOfferMismatch";
 import BrowseFilters from "@/components/BrowseFilters";
 import ListingError from "@/components/ListingError";
 import { postHref } from "@/lib/routes";
@@ -15,10 +15,10 @@ import Toast from "@/components/ui/Toast";
 import SkeletonCard from "@/components/ui/SkeletonCard";
 import EmptyState from "@/components/ui/EmptyState";
 import {
-  fetchParcels, fetchMyOpenTrips, requestMatch, fetchAttention, type Attention,
+  fetchParcels, fetchMyOpenTrips, requestMatch, fetchAttention, type Attention, type MyListing,
 } from "@/lib/db";
 import { useContactGate } from "@/lib/useContactGate";
-import { useLang, useT } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import { useSession } from "@/lib/auth";
 import { ParcelRequest } from "@/lib/types";
 
@@ -26,7 +26,6 @@ function ParcelsContent() {
   const router = useRouter();
   const gate = useContactGate();
   const t = useT();
-  const { lang } = useLang();
   const { session } = useSession();
   const [attention, setAttention] = useState<Attention | null>(null);
   const [parcels, setParcels] = useState<ParcelRequest[]>([]);
@@ -38,6 +37,7 @@ function ParcelsContent() {
   const [toast, setToast] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [requestedIds, setRequestedIds] = useState<Set<string>>(new Set());
+  const [mismatch, setMismatch] = useState<{parcel:ParcelRequest;trips:MyListing[]}|null>(null);
 
   useEffect(() => {
     if (session) fetchAttention().then(setAttention).catch(() => {});
@@ -73,15 +73,16 @@ function ParcelsContent() {
       // The parties agree the weight before accepting.
       const mine = await fetchMyOpenTrips();
       const today = new Date().toISOString().slice(0, 10);
-      const sameRoute = mine.find(
+      const routeTrips = mine.filter(
         (tr) =>
           tr.fromCountry === parcel.fromCountry &&
           tr.toCountry === parcel.toCountry &&
           tr.date >= today &&
-          tr.date <= parcel.neededBy && acceptsContents(tr.categories, parcel.categories)
+          tr.date <= parcel.neededBy
       );
-      if (!sameRoute && mine.some(tr => tr.fromCountry === parcel.fromCountry && tr.toCountry === parcel.toCountry && tr.date >= today && tr.date <= parcel.neededBy)) {
-        setToast(parcelContentsCopy[lang].offerMismatch); return;
+      const sameRoute = routeTrips.find(tr=>acceptsContents(tr.categories,parcel.categories));
+      if (!sameRoute && routeTrips.length) {
+        setMismatch({parcel,trips:routeTrips}); return;
       }
       if (!sameRoute) {
         setToast(t.browse.noFittingTrip);
@@ -181,6 +182,7 @@ function ParcelsContent() {
       )}
 
       {toast && <Toast message={toast} onClose={() => setToast("")} />}
+      {mismatch && <ParcelOfferMismatch {...mismatch} onClose={()=>setMismatch(null)} />}
     </div>
   );
 }
