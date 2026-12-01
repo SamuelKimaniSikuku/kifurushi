@@ -23,7 +23,6 @@ import { deliveryCopy } from "@/lib/locales/delivery";
 import DeliveryProblem from "@/components/DeliveryProblem";
 import DeliveryOffer from "@/components/DeliveryOffer";
 import DeliveryTimeline from "@/components/DeliveryTimeline";
-import { bookingCopy } from "@/lib/locales/booking";
 import { deliveryPath, readDeliveryTarget, deliveryWhatsappHref, nextDeliveryAction } from "@/lib/deliveryReturn";
 import { deliveryReturnCopy } from "@/lib/locales/deliveryReturn";
 import MatchSafety from "@/components/MatchSafety";
@@ -186,7 +185,6 @@ export default function MatchCard({
   const weightText = requestWeightCopy[lang];
   const inboxText = inboxCopy[lang];
   const returnText = deliveryReturnCopy[lang];
-  const [offerRequest, setOfferRequest] = useState(0);
   const [linkState, setLinkState] = useState<"" | "copied" | "failed">("");
   const d = deliveryCopy[lang];
   const requestAvailable = match.requestAvailability === "available";
@@ -484,7 +482,7 @@ export default function MatchCard({
         refreshKey={messages[messages.length - 1]?.id ?? ""}
         action={nextDeliveryAction(match, myUserId, progress, reportHold)}
         actionHref={match.canReview && (done || match.receiptOutcome) && !reportHold ? `#review-${match.id}` : deliveryPath(match.id)}
-        openRequest={offerRequest}
+        onHandoverReady={() => chooseView("details")}
         whatsappUrl={waNumber && !ended && !done ? deliveryWhatsappHref(waNumber, match.id, lang) : undefined}
         onChanged={() => { reloadMessages(); onChanged(); }} />
       {chatVisible && <div role="tablist" aria-label={d.sections} className={`flex shrink-0 gap-5 border-b border-line ${conversation ? "px-4" : "mt-5"}`}>
@@ -540,7 +538,7 @@ export default function MatchCard({
 
       {isTraveler && !ended && !done && <TripCapacity key={match.tripId} tripId={match.tripId} totalKg={match.tripSpaceKg} remainingKg={match.remainingKg} onChanged={onChanged} showBookings />}
 
-      {!match.receiptOutcome && !reportHold && (inspection || (!done && !ended)) && <div className="space-y-3 rounded-xl bg-sand p-4">
+      {!match.receiptOutcome && !reportHold && (inspection || (!done && !ended && (match.status !== "accepted" || match.parcelWeightKg == null || actionError))) && <div className="space-y-3 rounded-xl bg-sand p-4">
       <h3 className="text-sm font-semibold text-forest">{d.nextStep}</h3>
       {inspection}
 
@@ -605,10 +603,6 @@ export default function MatchCard({
             <p className="text-sm text-muted">{weightText.acceptedUnknown}</p>
           )}
 
-          {match.status === "accepted" && <>
-            <p className="text-sm text-muted">{bookingCopy[lang].reviewOffer}</p>
-            <button type="button" className="btn-primary min-h-11" onClick={() => setOfferRequest(n => n + 1)}>{bookingCopy[lang].reviewOfferButton}</button>
-          </>}
 
           {match.status === "escrow_paid" && isTraveler && inspectionReady && !reportHold && (
             <button className="btn-primary min-h-11" disabled={busy}

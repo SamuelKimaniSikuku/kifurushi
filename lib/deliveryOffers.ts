@@ -8,7 +8,7 @@ export interface DeliveryOffer {
 export function deliveryMilestone(status: MatchStatus): number {
  if (status === 'released') return 3;
  if (['picked_up','in_transit','delivered'].includes(status)) return 2;
- if (status === 'escrow_paid') return 1;
+ if (status === 'accepted' || status === 'escrow_paid') return 1;
  return 0;
 }
 

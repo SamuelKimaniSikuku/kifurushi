@@ -51,8 +51,8 @@ const trips = [
   { id: 'past', fromCountry: 'FR', toCountry: 'KE', departDate: '2026-08-01', remainingKg: 3 },
   { id: 'reverse', fromCountry: 'KE', toCountry: 'FR', departDate: '2026-10-03', remainingKg: 3 },
 ];
-test('browsing without dates shows real upcoming capacity in route order', () => {
-  assert.deepEqual(upcomingOnRoute(trips, 'FR', 'KE', '2026-09-25').map(t => t.id), ['early', 'later']);
+test('browsing without dates includes full upcoming trips in route order', () => {
+  assert.deepEqual(upcomingOnRoute(trips, 'FR', 'KE', '2026-09-25').map(t => t.id), ['early', 'full', 'later']);
   assert.equal(trips[0].id, 'later', 'filtering does not mutate shared trip state');
 });
 test('later departures retain route direction and do not pretend to meet the deadline', () => {

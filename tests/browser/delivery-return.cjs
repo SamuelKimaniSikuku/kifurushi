@@ -31,6 +31,7 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
    const body=req.postDataJSON();offers=offers.map(o=>o.status==='pending'?{...o,status:'superseded'}:o);
    offers.unshift({id:body.p_id,match_id:mid,proposer_id:uid,amount:body.p_amount,currency:body.p_currency,handover:body.p_handover,collection_date:body.p_collection_date,delivery_date:body.p_delivery_date,weight_kg:1,status:'pending',created_at:new Date().toISOString()});data=offers;writes.push(body);
   }
+  else if(path==='/rest/v1/rpc/advance_match'){assert.equal(status,'accepted');assert.equal(offers.length,0);status='escrow_paid';writes.push({prepare:req.postDataJSON()});data={id:mid,status};}
   else if(path==='/rest/v1/rpc/respond_delivery_offer'){
    const body=req.postDataJSON();offers=offers.map(o=>o.id===body.p_offer?{...o,status:body.p_accept?'accepted':'declined',responder_id:uid,responded_at:new Date().toISOString()}:o);if(body.p_accept)status='escrow_paid';data=offers;writes.push(body);
   }
@@ -88,6 +89,7 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  // Offers preserve failed drafts and require the other participant's acceptance.
  await page.getByLabel('Total carrying fee',{exact:true}).fill('30');
  const pickup=new Date(Date.now()+86400000).toISOString().slice(0,10),arrival=new Date(Date.now()+3*86400000).toISOString().slice(0,10);
+ await page.getByText('Add handover details (optional)',{exact:true}).click();
  await page.getByLabel('Collection date (optional)',{exact:true}).fill(pickup);
  await page.getByLabel('Delivery date (optional)',{exact:true}).fill(arrival);
  await page.getByLabel('Collection and delivery arrangements',{exact:true}).fill('Collect on Friday in Paris; deliver to Nairobi.');
@@ -142,6 +144,17 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  // A missing/other-account booking never silently selects an unrelated conversation.
  missing=true;await page.goto(base+target);await page.reload();
  await page.getByRole('alert').filter({hasText:'This delivery isn’t available for this account'}).waitFor();
+ // Accepting ends the booking step. Extra details can be omitted entirely.
+ missing=false;held=false;outcome=null;status='accepted';role='traveler';offers=[];await page.goto(base+target);await page.reload();
+ await page.getByText('Parcel accepted',{exact:true}).waitFor();assert.equal(await page.getByRole('dialog',{name:'Booking summary',exact:true}).isVisible(),false);
+ await page.getByRole('button',{name:'Add details (optional)',exact:true}).click();
+ const simple=page.getByRole('dialog',{name:'Booking summary',exact:true});await simple.waitFor();
+ assert(!await simple.getByLabel('Collection date (optional)',{exact:true}).isVisible());
+ await page.setViewportSize({width:320,height:700});await simple.screenshot({path:'/private/tmp/kifurushi-simple-booking-mobile.png'});assert(await simple.evaluate(el=>el.scrollWidth<=el.clientWidth));
+ await page.setViewportSize({width:1440,height:1000});await simple.screenshot({path:'/private/tmp/kifurushi-simple-booking-desktop.png'});
+ await simple.getByLabel('Total carrying fee',{exact:true}).fill('10');await simple.getByRole('button',{name:'Send offer',exact:true}).click();await simple.waitFor({state:'hidden'});
+ const feeOnly=writes.filter(x=>x.p_amount===10).at(-1);assert.equal(feeOnly.p_handover,'Collection and delivery to arrange in Messages.');assert.equal(feeOnly.p_collection_date,null);assert.equal(feeOnly.p_delivery_date,null);assert.equal(status,'accepted');
+ offers=[];await page.reload();await page.getByRole('button',{name:'Check parcel at handover',exact:true}).click();await page.waitForFunction(()=>document.querySelector('[aria-selected=\"true\"]')?.textContent?.includes('Delivery details')||document.getElementById('details-panel-33333333-3333-4333-8333-333333333333')?.offsetHeight>0);assert.equal(status,'escrow_paid');assert(writes.some(x=>x.prepare));assert.equal(offers.length,0);
  // Administrator reporting stays readable on both screen sizes and recovers from failures.
  adminMode=true;missing=false;await page.goto(base+'/admin/matching');
  await page.getByRole('heading',{name:'From request to delivery',exact:true}).waitFor();
