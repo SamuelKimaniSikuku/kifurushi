@@ -1,6 +1,6 @@
 "use client";
 
-import { readPostRoute } from "@/lib/routes";
+import { readPostRoute, safeReturnPath } from "@/lib/routes";
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -149,7 +149,7 @@ function PostTripForm() {
         return;
       }
       // Return to the updated listing and its current recommendations.
-      router.push(editId ? `/dashboard/listings?kind=trip&id=${editId}` : "/trips");
+      router.push(editId && params.get('next') ? safeReturnPath(params.get('next')) : editId ? `/dashboard/listings?kind=trip&id=${editId}` : "/trips");
     } catch (e) {
       setErrors({ _submit: e && typeof e === "object" && "message" in e ? String(e.message) : t.postTrip.submitError });
       setSubmitting(false);
