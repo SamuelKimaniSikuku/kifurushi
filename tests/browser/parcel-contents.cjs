@@ -49,6 +49,9 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  await page.getByText('More details (optional)',{exact:true}).click();await page.locator('#itemCount').fill('1');
  await page.getByRole('button',{name:'📜 Certificates',exact:true}).click();
  await page.getByRole('button',{name:'Continue',exact:true}).click();await page.getByText('Choose at least one item type.',{exact:true}).waitFor();assert.equal(writes.length,0);
+ // Validation must survive the touched-field effect, not flash for one render.
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert(await page.getByText('Choose at least one item type.',{exact:true}).isVisible());
  // Suggestions require an explicit choice; they never silently classify a parcel.
  assert.equal(await page.getByRole('button',{name:'📜 Certificates',exact:true}).getAttribute('aria-pressed'),'false');
  await page.getByRole('button',{name:'Use these types',exact:true}).click();
