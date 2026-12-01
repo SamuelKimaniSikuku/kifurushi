@@ -2,10 +2,11 @@
 
 import { readPostRoute, safeReturnPath } from "@/lib/routes";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import CountrySelect from "@/components/CountrySelect";
+import WhatsAppButton from "@/components/WhatsAppButton";
 import {
   parcelSchema, zodErrors, touchedErrors, FieldErrors,
 } from "@/lib/validation";
@@ -18,6 +19,12 @@ import ParcelWeightField from "@/components/ParcelWeightField";
 import { parcelDetailsSchema } from "@/lib/parcelContents";
 import { parcelContentsCopy } from "@/lib/locales/parcelContents";
 import { useLang, useT } from "@/lib/i18n";
+import { journeyCopy } from "@/lib/locales/journey";
+import { categoryNames } from "@/lib/locales/parcelContents";
+import { emptyParcelForm, parcelDraftKey, readParcelDraft, hasParcelDraft, type ParcelDraft } from "@/lib/parcelDraft";
+import { displayWeight } from "@/lib/parcelContents";
+import { label } from "@/lib/countries";
+import { formatBookingDate } from "@/lib/deliveryOffers";
 import { ParcelCategory } from "@/lib/types";
 import ContentsDeclaration from "@/components/ContentsDeclaration";
 import { briefDeclaration, declarationSchema, emptyDeclaration } from "@/lib/parcelSafety";
@@ -27,19 +34,9 @@ import { deliveryCostCopy } from "@/lib/locales/deliveryCosts";
 
 
 
-const FIELD_ORDER = [
-  "fromCountry",
-  "fromCity",
-  "toCountry",
-  "toCity",
-  "neededBy",
-  "weightKg",
-  "budgetUsd",
-  "cats",
-  "packageType",
-  "itemCount",
-  "description",
-];
+const PARCEL_FIELDS = ["description", "cats", "packageType", "itemCount", "weightKg"];
+const ROUTE_FIELDS = ["fromCountry", "fromCity", "toCountry", "toCity", "neededBy", "budgetUsd"];
+const FIELD_ORDER = [...PARCEL_FIELDS, ...ROUTE_FIELDS];
 
 function focusFirstInvalid(errs: FieldErrors) {
   const first = FIELD_ORDER.find((k) => errs[k]);
@@ -57,6 +54,13 @@ function PostParcelForm() {
   const t = useT();
   const { lang } = useLang();
   const s = safetyCopy[lang];
+  const j = journeyCopy[lang];
+  const [step, setStep] = useState(0);
+  const [draftUserId, setDraftUserId] = useState<string>();
+  const [pendingDraft, setPendingDraft] = useState<ParcelDraft | null>(null);
+  const [draftState, setDraftState] = useState<'none'|'saved'|'failed'>('none');
+  const posted = useRef(false);
+
   const [declaration, setDeclaration] = useState(emptyDeclaration);
   const [uploading, setUploading] = useState(false);
   const [declarationLoading, setDeclarationLoading] = useState(!!params.get("edit"));
@@ -67,10 +71,7 @@ function PostParcelForm() {
   // Which fields the member has actually finished with. Nothing complains
   // until you have been there.
   const [touched, setTouched] = useState<Record<string, boolean>>({});
-  const [form, setForm] = useState({
-    fromCountry: "", fromCity: "", toCountry: "", toCity: "",
-    neededBy: "", weightKg: "", description: "", budgetUsd: "",
-  });
+  const [form, setForm] = useState(emptyParcelForm);
   const [details, setDetails] = useState({ itemCount: "", packageType: "" });
   const [weightKind, setWeightKind] = useState<"measured"|"estimated">("estimated");
   const pc = parcelContentsCopy[lang];
@@ -119,27 +120,78 @@ function PostParcelForm() {
     return () => { active = false; };
   }, [editId, userId, declarationAttempt]);
 
-  // Keep the selected route when arriving from browsing or signing in.
+  const query = params.toString();
   useEffect(() => {
-    if (editId) return;
-    const route = readPostRoute(params);
-    if (Object.keys(route).length) setForm((current) => ({ ...current, ...route }));
-  }, [params, editId]);
+    if (!userId) return;
+    if (editId) { setPendingDraft(null); setDraftUserId(undefined); return; }
+    posted.current = false;
+    setForm({ ...emptyParcelForm(), ...readPostRoute(new URLSearchParams(query)) });
+    setDetails({ itemCount: '', packageType: '' }); setCats([]); setStep(0);
+    setDeclaration(emptyDeclaration()); setWeightKind('estimated'); setErrors({}); setTouched({});
+    try {
+      const draft = readParcelDraft(localStorage.getItem(parcelDraftKey(userId)));
+      setPendingDraft(draft);
+      if (!draft) localStorage.removeItem(parcelDraftKey(userId));
+      setDraftState('none');
+    } catch { setPendingDraft(null); setDraftState('failed'); }
+    setDraftUserId(`${userId}:${query}`);
+  }, [userId, editId, query]);
+
+  useEffect(() => {
+    if (!userId || editId || draftUserId !== `${userId}:${query}` || pendingDraft || posted.current) return;
+    const draft: ParcelDraft = { version: 1, savedAt: Date.now(), form, details, categories: cats, weightKind, step };
+    if (!hasParcelDraft(draft)) return;
+    try { localStorage.setItem(parcelDraftKey(userId), JSON.stringify(draft)); setDraftState('saved'); }
+    catch { setDraftState('failed'); }
+  }, [userId, editId, query, draftUserId, pendingDraft, form, details, cats, weightKind, step]);
+
+  function resumeDraft() {
+    if (!pendingDraft) return;
+    setForm(pendingDraft.form); setDetails(pendingDraft.details); setCats(pendingDraft.categories);
+    setWeightKind(pendingDraft.weightKind); setStep(pendingDraft.step);
+    setDeclaration(briefDeclaration(pendingDraft.form.description, emptyDeclaration()));
+    setPendingDraft(null);
+  }
+  function discardDraft() {
+    if (userId) { try { localStorage.removeItem(parcelDraftKey(userId)); setDraftState('none'); } catch { setDraftState('failed'); } }
+    setPendingDraft(null);
+  }
+  function revealErrors(errs: FieldErrors) {
+    setErrors(errs);
+    const first = FIELD_ORDER.find(k => errs[k]);
+    if (first) setStep(PARCEL_FIELDS.includes(first) ? 0 : 1);
+    requestAnimationFrame(() => focusFirstInvalid(errs));
+  }
+  function advanceStep() {
+    const parsed = parcelSchema.safeParse(form);
+    const all = parsed.success ? {} : zodErrors(parsed.error);
+    const keys = step === 0 ? PARCEL_FIELDS : ROUTE_FIELDS;
+    const errs: FieldErrors = Object.fromEntries(Object.entries(all).filter(([key]) => keys.includes(key)));
+    if (step === 0) {
+      if (!cats.length) errs.cats = pc.choose;
+      const checked = parcelDetailsSchema.safeParse({ ...details, weightKind: form.weightKg ? weightKind : null });
+      if (!checked.success) for (const issue of checked.error.issues) errs[String(issue.path[0])] = pc.detailsError;
+    }
+    setTouched(current => ({ ...current, ...Object.fromEntries(keys.map(k => [k, true])) }));
+    if (Object.keys(errs).length) { revealErrors(errs); return; }
+    setErrors({}); setStep(current => Math.min(current + 1, 2));
+    requestAnimationFrame(() => document.getElementById('parcel-step-title')?.focus());
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (step < 2) { advanceStep(); return; }
     const parsed = parcelSchema.safeParse(form);
     if (!parsed.success) {
       const errs = zodErrors(parsed.error);
       setTouched((t) => ({ ...t, ...Object.fromEntries(FIELD_ORDER.map((f) => [f, true])) }));
-      setErrors(errs);
-      focusFirstInvalid(errs);
+      revealErrors(errs);
       return;
     }
     const parsedDetails = parcelDetailsSchema.safeParse({ ...details, weightKind: parsed.data.weightKg == null ? null : weightKind });
     if (!cats.length || !parsedDetails.success) {
       const errs: FieldErrors = !cats.length ? { cats: pc.choose } : { packageType: pc.detailsError };
-      setErrors(errs); focusFirstInvalid(errs); return;
+      revealErrors(errs); return;
     }
     if (!declarationSchema.safeParse(briefDeclaration(form.description, declaration)).success) {
       setErrors({ _submit: s.invalid });
@@ -158,6 +210,8 @@ function PostParcelForm() {
         await updateParcel(editId, { ...parsed.data, categories: cats, ...parsedDetails.data, declaration });
       } else {
         const postedId = await addParcel({ ...parsed.data, categories: cats, ...parsedDetails.data, declaration });
+        posted.current = true;
+        try { localStorage.removeItem(parcelDraftKey(session.userId)); } catch { /* Posting succeeded even when browser storage is unavailable. */ }
         router.push(`/dashboard/listings?kind=parcel&id=${postedId}&posted=1`);
         return;
       }
@@ -186,16 +240,28 @@ function PostParcelForm() {
       ? { "aria-invalid": true as const, "aria-describedby": `${k}-error` }
       : {};
 
+  if (loading || !session || (!editId && draftUserId !== `${userId}:${query}`)) return <p className="p-6" role="status">{j.loading}</p>;
+
   return (
     <div className="mx-auto max-w-2xl px-4 py-10">
       <h1 className="font-display text-3xl font-bold tracking-tight text-forest md:text-4xl">
         {editId ? t.postParcel.editTitle : t.postParcel.title}
       </h1>
       <p className="mt-2 text-sm text-muted">
-        {s.postNote}
+        {j.intro}
       </p>
 
-      <form onSubmit={submit} className="card mt-6 p-6 sm:p-8" noValidate>
+      {pendingDraft && <div role="status" className="card mt-6 border-forest bg-success-bg p-5">
+        <p className="font-semibold text-forest">{j.draftFound}</p>
+        <p className="mt-1 truncate text-sm text-muted">{pendingDraft.form.description}</p>
+        <div className="mt-3 flex flex-wrap gap-2"><button className="btn-primary" onClick={resumeDraft}>{j.resume}</button><button className="btn-ghost" onClick={discardDraft}>{j.discard}</button></div>
+      </div>}
+      {!pendingDraft && <form onSubmit={submit} className="card mt-6 p-5 sm:p-8" noValidate>
+        <ol aria-label={j.intro} className="mb-6 grid grid-cols-3 gap-3 text-xs sm:text-sm">
+          {j.steps.map((name, index) => <li key={name} aria-current={step === index ? 'step' : undefined} className={`border-t-4 pt-2 ${step >= index ? 'border-forest text-forest' : 'border-line text-muted'}`}><span className="font-semibold">{index + 1}. {name}</span></li>)}
+        </ol>
+        <h2 id="parcel-step-title" tabIndex={-1} className="mb-5 text-xl font-bold text-forest">{j.steps[step]}</h2>
+        <div hidden={step !== 1}>
         {/* Location */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -249,7 +315,7 @@ function PostParcelForm() {
         </div>
 
         {/* Details */}
-        <div className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-3">
+        <div className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
           <div>
             <label htmlFor="neededBy" className="field-label">{t.postParcel.neededBy}</label>
             <input
@@ -266,7 +332,7 @@ function PostParcelForm() {
               <p id="neededBy-error" className="field-error">{errors.neededBy}</p>
             )}
           </div>
-          <ParcelWeightField value={form.weightKg} onChange={set("weightKg")} kind={weightKind} onKind={setWeightKind} error={errors.weightKg} />
+
           <div>
             <label htmlFor="budgetUsd" className="field-label">{t.postParcel.budget}</label>
             <input
@@ -289,14 +355,30 @@ function PostParcelForm() {
           </div>
         </div>
 
-        <div className="mt-6 border-t border-line pt-5">
-          <ParcelContentsFields categories={cats} onCategories={v => { setCats(v); setErrors({}); setDeclaration(d => ({...d,attested:false})); }} description={form.description} onDescription={set("description")} itemCount={details.itemCount} packageType={details.packageType} onDetails={(key,value) => { setDetails(d => ({...d,[key]:value})); setErrors({}); setDeclaration(d => ({...d,attested:false})); }} error={errors.cats || errors.description || errors.packageType} />
         </div>
+        <div hidden={step !== 0}>
+          <ParcelContentsFields compact categories={cats} onCategories={v => { setCats(v); setErrors({}); setDeclaration(d => ({...d,attested:false})); }} description={form.description} onDescription={set("description")} itemCount={details.itemCount} packageType={details.packageType} onDetails={(key,value) => { setDetails(d => ({...d,[key]:value})); setErrors({}); setDeclaration(d => ({...d,attested:false})); }} error={errors.cats || errors.description || errors.packageType || errors.itemCount} />
+        </div>
+        <div hidden={step !== 0} className="mt-5 max-w-sm">          <ParcelWeightField value={form.weightKg} onChange={set("weightKg")} kind={weightKind} onKind={setWeightKind} error={errors.weightKg} /></div>
+        <div hidden={step !== 2}>
+          <p className="mb-4 text-sm text-muted">{j.reviewHelp}</p>
+          <div className="rounded-xl bg-sand p-4">
+            <div className="flex items-start justify-between gap-3"><h3 className="break-words font-semibold text-forest">{form.description}</h3><button type="button" className="shrink-0 text-sm underline" onClick={() => setStep(0)}>{j.edit}</button></div>
+            <p className="mt-2 text-sm text-muted">{cats.map(c => categoryNames[lang][c]).join(', ')}</p>
+            <p className="mt-1 text-sm text-muted">{details.packageType && pc[details.packageType as keyof typeof pc] as string} · {Number(form.weightKg) > 0 ? displayWeight(Number(form.weightKg)) : j.weightUnknown}{Number(details.itemCount)>0 ? ` · ${pc.items(Number(details.itemCount))}` : ''}</p>
+          </div>
+          <div className="mt-3 rounded-xl bg-sand p-4">
+            <div className="flex items-start justify-between gap-3"><p className="font-semibold text-forest">{form.fromCity} → {form.toCity}</p><button type="button" className="shrink-0 text-sm underline" onClick={() => setStep(1)}>{j.edit}</button></div>
+            <p className="mt-1 text-sm text-muted">{label(form.fromCountry)} → {label(form.toCountry)}</p>
+            <p className="mt-2 text-sm">{t.postParcel.neededBy}: {formatBookingDate(form.neededBy, lang === 'fr' ? 'fr-FR' : lang === 'sw' ? 'sw-KE' : 'en-GB')}</p>
+            <p className="mt-1 text-sm">{j.budget}: USD {form.budgetUsd}</p>
+          </div>
         <div id="parcel-declaration" className="mt-6">
           <ContentsDeclaration descriptionProvided value={declaration} onChange={setDeclaration} onBusy={setUploading} disabled={submitting || uploading || declarationLoading || declarationLoadError} />
           {declarationLoadError && <div className="mt-3"><p role="alert" className="field-error">{s.loadError}</p><button type="button" className="btn-ghost mt-2" onClick={() => setDeclarationAttempt((n) => n + 1)}>{s.retry}</button></div>}
         </div>
 
+        </div>
         {dupWarning && (
           <div role="alert" className="mt-4 flex items-start gap-2.5 rounded-xl border border-warn bg-sand px-4 py-3 text-sm leading-relaxed">
             <AlertTriangle size={18} strokeWidth={2} aria-hidden="true" className="mt-0.5 shrink-0 text-warn" />
@@ -306,14 +388,19 @@ function PostParcelForm() {
         {errors._submit && (
           <p role="alert" className="field-error mt-4">{errors._submit}</p>
         )}
-        <button type="submit" className="btn-accent mt-6 w-full py-3" disabled={submitting || uploading || declarationLoading || declarationLoadError}>
-          {editId
+        <div className="mt-6 flex items-center gap-3">
+        {step > 0 && <button type="button" className="btn-ghost" disabled={submitting || uploading} onClick={() => { setStep(step - 1); setErrors({}); }}>{j.back}</button>}
+        <button type="submit" className="btn-accent flex-1 py-3" disabled={submitting || uploading || declarationLoading || declarationLoadError || !session || (!editId && draftUserId !== `${userId}:${query}`)}>
+          {step < 2 ? j.next : editId
             ? submitting ? t.postParcel.saving : t.postParcel.save
             : submitting ? t.postParcel.posting
             : dupWarning ? t.postParcel.postAnyway : t.postParcel.post}
           <ArrowRight size={18} strokeWidth={2} aria-hidden="true" />
         </button>
-      </form>
+        </div>
+        {!editId && draftState !== 'none' && <p className="mt-4 text-xs text-muted">{draftState === 'saved' ? j.saved : j.saveFailed}</p>}
+      </form>}
+      <div className="mt-3 text-center"><WhatsAppButton inline /></div>
     </div>
   );
 }

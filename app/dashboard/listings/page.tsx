@@ -9,11 +9,14 @@ import {fetchMyListings,fetchMyMatches,fetchTrips,fetchParcels,requestMatch,type
 import type {Trip,ParcelRequest} from '@/lib/types';
 import {fittingTrips,fittingParcels,listingHref,conversationHref,tripPromotion} from '@/lib/matching';
 import {signInHref} from '@/lib/routes';
-import TripCard from '@/components/TripCard';
+import TravellerSuggestions from '@/components/TravellerSuggestions';
+import {useLang} from '@/lib/i18n';
+import {journeyCopy} from '@/lib/locales/journey';
 import ParcelCard from '@/components/ParcelCard';
 import TripCapacity from '@/components/TripCapacity';
 
 function Listings(){
+ const {lang}=useLang(),j=journeyCopy[lang];
  const gate=useContactGate(); const router=useRouter(),params=useSearchParams(); const {session,loading}=useSession();
  const [listings,setListings]=useState<OwnedListing[]|null>(null),[trips,setTrips]=useState<Trip[]>([]),[parcels,setParcels]=useState<ParcelRequest[]>([]),[matches,setMatches]=useState<MatchDetail[]>([]);
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[history,setHistory]=useState(false);
@@ -68,9 +71,9 @@ function Listings(){
      </>:<p className="mt-4 text-sm text-muted">{booked?'You have a booking. Continue in the conversation below.':'This listing is closed.'}</p>}
      {related.length>0&&<div className="mt-5 space-y-2 border-t border-line pt-4"><h3 className="font-semibold text-forest">Your conversations</h3>{related.map(m=><Link className="flex flex-wrap justify-between gap-2 rounded-xl bg-sand p-3 text-sm" href={conversationHref(m.id)} key={m.id}><span>{m.counterpartyName}</span><span className="font-semibold text-forest">{m.status==='requested'?'View request':m.status==='accepted'?'View booking':m.status.replaceAll('_',' ')} →</span></Link>)}</div>}
     </div>
-    {canFindMatches&&selected.date>=today&&<div className="mt-6"><h2 className="text-xl font-bold text-forest">{selected.kind==='parcel'?'Travellers for your parcel':'Parcels for your trip'}</h2>
-     <p className="mt-1 text-sm text-muted">Same country route and compatible dates. Confirm space, pickup and delivery cities, contents and the final fee in Messages.</p>
-     {suggestions.length+parcelSuggestions.length===0?<div className="card mt-4 p-5"><h3 className="font-semibold">No suitable {selected.kind==='parcel'?'traveller':'parcel'} yet</h3><p className="mt-2 text-sm text-muted">We’ll email you when a suitable new listing is posted. You can also return here to check availability.</p>{later.length>0&&<p className="mt-3 text-sm"><strong>{later.length} traveller{later.length===1?'':'s'} leave after your deadline.</strong> If you can wait, change your date to see these options. Earliest departure: {[...later].sort((a,b)=>a.departDate.localeCompare(b.departDate))[0].departDate}.</p>}{canManage&&<Link className="btn-ghost mt-4" href={`/post/${selected.kind}?edit=${selected.id}&next=${encodeURIComponent(listingHref(selected.kind,selected.id))}`}>My dates are flexible</Link>}</div>:<div className="mt-4 grid gap-4 xl:grid-cols-2">{suggestions.map(t=><TripCard key={t.id} trip={t} working={busy} onRequest={()=>connect(t.id,selected.id)}/>)}{parcelSuggestions.map(p=><ParcelCard key={p.id} parcel={p} working={busy} onOffer={()=>connect(selected.id,p.id)}/>)}</div>}
+    {canFindMatches&&selected.date>=today&&<div className="mt-6"><h2 className="text-xl font-bold text-forest">{selected.kind==='parcel'?j.recommendations:'Parcels for your trip'}</h2>
+     <p className="mt-1 text-sm text-muted">{selected.parcel?j.matchingIntro:"Same country route and compatible dates. Confirm space, pickup and delivery cities, contents and the final fee in Messages."}</p>
+     {suggestions.length+parcelSuggestions.length===0?<div className="card mt-4 p-5"><h3 className="font-semibold">{selected.parcel?j.noMatch:"No suitable parcel yet"}</h3><p className="mt-2 text-sm text-muted">{selected.parcel?j.alertHelp:"We’ll email you when a suitable new listing is posted. You can also return here to check availability."}</p>{later.length>0&&<p className="mt-3 text-sm"><strong>{later.length} traveller{later.length===1?'':'s'} leave after your deadline.</strong> If you can wait, change your date to see these options. Earliest departure: {[...later].sort((a,b)=>a.departDate.localeCompare(b.departDate))[0].departDate}.</p>}{canManage&&<Link className="btn-ghost mt-4" href={`/post/${selected.kind}?edit=${selected.id}&next=${encodeURIComponent(listingHref(selected.kind,selected.id))}`}>My dates are flexible</Link>}</div>:selected.parcel?<TravellerSuggestions key={selected.id} parcel={selected.parcel} trips={suggestions} busy={busy} requestedTripIds={related.filter(m=>!['cancelled','declined'].includes(m.status)).map(m=>m.tripId)} onRequest={tripId=>connect(tripId,selected.id)}/>:<div className="mt-4 grid gap-4 xl:grid-cols-2">{parcelSuggestions.map(p=><ParcelCard key={p.id} parcel={p} working={busy} onOffer={()=>connect(selected.id,p.id)}/>)}</div>}
      {selected.trip&&<button className="btn-ghost mt-4" onClick={()=>navigator.clipboard.writeText(tripPromotion(selected.trip!)).then(()=>setNotice('Trip announcement copied. Share it with a community for this route.')).catch(()=>setError('Could not copy. Use Share on the trip page.'))}>Copy trip announcement</button>}
     </div>}
    </>}</section>

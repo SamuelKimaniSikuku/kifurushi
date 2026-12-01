@@ -81,11 +81,12 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  await page.screenshot({path:'/private/tmp/kifurushi-booking-card-mobile.png',fullPage:true});
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.match(new URL(await wa.getAttribute('href')).searchParams.get('text'),new RegExp('#delivery-'+mid));
- await wa.click();
- await page.getByRole('dialog',{name:'Keep your booking details together',exact:true}).waitFor();
- assert.match(await page.getByRole('link',{name:'Continue to WhatsApp',exact:true}).getAttribute('href'),/^https:\/\/wa.me\//);
- await page.screenshot({path:'/private/tmp/kifurushi-whatsapp-prompt-mobile.png',fullPage:true});
- await page.getByRole('button',{name:'Agree details here',exact:true}).click();
+ // WhatsApp opens directly, with the private booking link included. Copy also preserves the target.
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ await page.getByRole('button',{name:'Copy booking link',exact:true}).click();await page.getByText('Booking link copied',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'https://www.kifurushiapp.com'+target);
+ assert.equal(await page.getByRole('dialog',{name:'Keep your booking details together',exact:true}).count(),0);
+ await page.getByRole('button',{name:'Add details (optional)',exact:true}).click();
  // Offers preserve failed drafts and require the other participant's acceptance.
  await page.getByLabel('Total carrying fee',{exact:true}).fill('30');
  const pickup=new Date(Date.now()+86400000).toISOString().slice(0,10),arrival=new Date(Date.now()+3*86400000).toISOString().slice(0,10);
@@ -93,12 +94,16 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  await page.getByLabel('Collection date (optional)',{exact:true}).fill(pickup);
  await page.getByLabel('Delivery date (optional)',{exact:true}).fill(arrival);
  await page.getByLabel('Collection and delivery arrangements',{exact:true}).fill('Collect on Friday in Paris; deliver to Nairobi.');
+ await page.getByRole('button',{name:'Airport pickup',exact:true}).click();
+ assert.equal(await page.getByLabel('Collection and delivery arrangements',{exact:true}).inputValue(),'Airport pickup\nCollect on Friday in Paris; deliver to Nairobi.');
+ await page.getByRole('button',{name:'Meet in town',exact:true}).click();
+ assert.equal(await page.getByLabel('Collection and delivery arrangements',{exact:true}).inputValue(),'Meet in town\nCollect on Friday in Paris; deliver to Nairobi.');
  failMessage=true;await page.getByRole('button',{name:'Send offer',exact:true}).click();
  await page.getByRole('alert').filter({hasText:'Could not update the offer'}).waitFor();
  assert.equal(await page.getByLabel('Total carrying fee',{exact:true}).inputValue(),'30');
  failMessage=false;await page.getByRole('button',{name:'Send offer',exact:true}).click();
  await page.getByText('Price offer',{exact:true}).first().waitFor();
- assert.equal(status,'accepted');const offersWritten=writes.filter(x=>x.p_amount!==undefined);assert.equal(offersWritten.length,1);assert.equal(offersWritten[0].p_amount,30);assert.equal(offersWritten[0].p_collection_date,pickup);assert.equal(offersWritten[0].p_delivery_date,arrival);assert(writes.some(x=>x.engagement?.p_kind==='whatsapp_returned'));
+ assert.equal(status,'accepted');const offersWritten=writes.filter(x=>x.p_amount!==undefined);assert.equal(offersWritten.length,1);assert.equal(offersWritten[0].p_amount,30);assert.equal(offersWritten[0].p_handover,'Meet in town\nCollect on Friday in Paris; deliver to Nairobi.');assert.equal(offersWritten[0].p_collection_date,pickup);assert.equal(offersWritten[0].p_delivery_date,arrival);assert(writes.some(x=>x.engagement?.p_kind==='whatsapp_returned'));
  assert.equal(await page.getByRole('button',{name:'Accept this price',exact:true}).count(),0);
  // A received counteroffer exposes the agreement actions.
  offers=[{...offers[0],id:'counteroffer',proposer_id:other,amount:32},...offers.map(o=>({...o,status:'superseded'}))];

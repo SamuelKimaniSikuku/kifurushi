@@ -7,9 +7,10 @@ import { bookingCopy } from '@/lib/locales/booking';
 import { engagementCopy } from '@/lib/locales/engagement';
 import { deliveryReturnCopy } from '@/lib/locales/deliveryReturn';
 import { AGREEMENT_CURRENCIES, agreementMessage } from '@/lib/deliveryAgreement';
-import { formatBookingDate, validBookingDates, type DeliveryBookingSummary, type DeliveryOffer as Offer } from '@/lib/deliveryOffers';
+import { formatBookingDate, validBookingDates, chooseHandover, type DeliveryBookingSummary, type DeliveryOffer as Offer } from '@/lib/deliveryOffers';
 import { recordDeliveryEngagement } from '@/lib/deliveryEngagement';
-import type { DeliveryAction } from '@/lib/deliveryReturn';
+import { bookingReturnUrl, type DeliveryAction } from '@/lib/deliveryReturn';
+import { journeyCopy } from '@/lib/locales/journey';
 import type { MatchDetail } from '@/lib/db';
 import { displayWeight } from '@/lib/parcelContents';
 
@@ -18,18 +19,17 @@ export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,a
  match:MatchDetail;myUserId:string;paused:boolean;refreshKey:string;action:DeliveryAction;actionHref:string;
  onChanged:()=>void;onHandoverReady:()=>void;openRequest?:number;whatsappUrl?:string;
 }) {
- const {lang}=useLang(),s=bookingCopy[lang],e=engagementCopy[lang],r=deliveryReturnCopy[lang];
+ const {lang}=useLang(),s=bookingCopy[lang],e=engagementCopy[lang],r=deliveryReturnCopy[lang],j=journeyCopy[lang];
  const locale=lang==='fr'?'fr-FR':lang==='sw'?'sw-KE':'en-GB';
  const [summary,setSummary]=useState<DeliveryBookingSummary|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- const [editing,setEditing]=useState(false),[viewing,setViewing]=useState(false),[whatsappPrompt,setWhatsappPrompt]=useState(false);
+ const [editing,setEditing]=useState(false),[viewing,setViewing]=useState(false),[linkNotice,setLinkNotice]=useState('');
  const [fee,setFee]=useState(''),[currency,setCurrency]=useState<string>('EUR'),[handover,setHandover]=useState('');
  const [collection,setCollection]=useState(''),[delivery,setDelivery]=useState(''),[previous,setPrevious]=useState<string|null>(null);
- const dialog=useRef<HTMLDialogElement>(null),whatsappDialog=useRef<HTMLDialogElement>(null);
+ const dialog=useRef<HTMLDialogElement>(null);
  const submission=useRef<{key:string;id:string}|null>(null),live=useRef(true);
  const returned=useRef(false),openedWhatsapp=useRef(false),leftPage=useRef(false);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  useEffect(()=>{if(viewing)dialog.current?.showModal();else dialog.current?.close();},[viewing]);
- useEffect(()=>{if(whatsappPrompt)whatsappDialog.current?.showModal();else whatsappDialog.current?.close();},[whatsappPrompt]);
  const refresh=useCallback(async()=>{
   const {data,error}=await supabase.rpc('delivery_booking_summary',{p_match:match.id});
   if(!live.current)return;
@@ -86,6 +86,7 @@ export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,a
   catch {setError(s.failed);await refresh().catch(()=>{});}
   finally {setBusy(false);}
  }
+ const handoverChoices=[j.airport,j.city,j.local];
  const primary=action==='agree'&&current?.status==='pending'&&current.proposer_id===myUserId?s.reviewOfferButton:r.actions[action];
  return <section aria-label={e.summary} className="shrink-0 border-b border-line bg-sand/50 px-4 py-3 text-sm">
   <div className="flex items-start justify-between gap-3">
@@ -95,21 +96,19 @@ export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,a
   </div>
   {current?.collection_date&&<p className="mt-1 text-xs text-muted">{e.collection}: {date(current.collection_date)}{current.delivery_date?` · ${e.delivery}: ${date(current.delivery_date)}`:''}</p>}
   {!current?.collection_date&&current?.delivery_date&&<p className="mt-1 text-xs text-muted">{e.delivery}: {date(current.delivery_date)}</p>}
-  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-   {simpleBooking?<><p className="w-full text-muted">{e.acceptedHelp}</p><button type="button" disabled={busy} className="btn-ghost min-h-11 text-sm" onClick={prepareHandover}>{e.prepareHandover}</button></>:action==='agree'&&!paused?<button type="button" disabled={!summary} className="btn-primary min-h-11 text-sm" onClick={openAgreement}>{primary}</button>:<a href={actionHref} className="btn-primary min-h-11 text-sm">{primary}</a>}
+  {current?.handover && <p className="mt-2 whitespace-pre-wrap break-words text-sm"><span className="font-medium text-forest">{current.status === 'accepted' ? j.arrangement : j.proposedArrangement}: </span>{current.handover}</p>}
+  <p className="mt-3 text-xs font-semibold text-muted">{j.nextStep}</p>
+  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+   {simpleBooking?<><p className="w-full text-muted">{e.acceptedHelp}</p><button type="button" disabled={busy} className="btn-primary min-h-11 text-sm" onClick={prepareHandover}>{e.prepareHandover}</button></>:action==='waiting'?<p className="w-full text-muted">{j.waiting}</p>:action==='agree'&&!paused?<button type="button" disabled={!summary} className="btn-primary min-h-11 text-sm" onClick={openAgreement}>{primary}</button>:<a href={actionHref} className="btn-primary min-h-11 text-sm">{primary}</a>}
    <button type="button" className="min-h-11 font-medium text-forest underline underline-offset-2" onClick={()=>{if(simpleBooking)edit();else{setEditing(false);setViewing(true);}}}>{simpleBooking?e.addDetails:e.details}</button>
-   {whatsappUrl&&<a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-forest underline underline-offset-2" onClick={event=>{
-    if(writable){event.preventDefault();setWhatsappPrompt(true);void recordDeliveryEngagement(match.id,'whatsapp_prompt');}
-    else recordWhatsapp();
-   }}><MessageSquare size={16} aria-hidden/>WhatsApp</a>}
+   {whatsappUrl&&<a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-forest underline underline-offset-2" onClick={recordWhatsapp}><MessageSquare size={16} aria-hidden/>WhatsApp</a>}
+   <button type="button" className="min-h-11 text-forest underline underline-offset-2" onClick={()=>navigator.clipboard.writeText(bookingReturnUrl(match.id)).then(()=>setLinkNotice(j.copied)).catch(()=>setLinkNotice(j.copyFailed))}>{j.copyBooking}</button>
   </div>
+  {linkNotice&&<p role="status" className="mt-1 text-xs text-forest">{linkNotice}</p>}
+  <p className="mt-1 text-xs text-muted">{j.returnHint}</p>
   {!summary&&!error&&<p role="status" className="text-xs text-muted">{e.loading}</p>}
   {current?.status==='pending'&&current.proposer_id===myUserId&&<p className="mt-1 text-xs text-muted">{s.waiting}</p>}
   {!viewing&&error&&<p role="alert" className="mt-2 text-danger">{error} <button type="button" disabled={busy} className="min-h-11 underline" onClick={()=>refresh().then(()=>setError('')).catch(()=>setError(e.failed))}>{s.retry}</button></p>}
-  <dialog ref={whatsappDialog} onCancel={()=>setWhatsappPrompt(false)} onClose={()=>setWhatsappPrompt(false)} className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-black/40" aria-label={e.whatsappTitle}>
-   <h2 className="text-lg font-semibold text-forest">{e.whatsappTitle}</h2><p className="mt-3 text-muted">{e.whatsappBody}</p>
-   <div className="mt-4 flex flex-col gap-2"><button type="button" className="btn-primary min-h-11" onClick={()=>{setWhatsappPrompt(false);openAgreement();}}>{e.recordFirst}</button><a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost min-h-11" onClick={()=>{recordWhatsapp();setWhatsappPrompt(false);}}>{e.continueWhatsapp}</a><button type="button" className="min-h-11 text-muted underline" onClick={()=>setWhatsappPrompt(false)}>{s.cancel}</button></div><p className="mt-2 text-xs text-muted">{e.whatsappHint}</p>
-  </dialog>
   <dialog ref={dialog} onCancel={event=>{if(busy)event.preventDefault();else{setViewing(false);setEditing(false);}}} onClose={()=>{setViewing(false);setEditing(false);}} className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-black/40" aria-label={e.summary}>
    <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-forest">{e.summary}</h2><button type="button" disabled={busy} className="btn-ghost min-h-11" onClick={()=>setViewing(false)}>{s.close}</button></div>
    <p className="font-medium">{match.route}</p><p className="mt-1 break-words">{summary?.contents}{summary?.weight_kg!=null?` · ${displayWeight(summary.weight_kg)}`:''}</p>
@@ -137,7 +136,8 @@ export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,a
    }}>
     <div className="grid grid-cols-2 gap-3"><label>{s.fee}<input className="field mt-1 w-full" type="number" inputMode="decimal" min="0" max="1000000" step="0.01" required value={fee} disabled={busy} onChange={event=>setFee(event.target.value)}/></label><label>{s.currency}<select className="field mt-1 w-full" value={currency} disabled={busy} onChange={event=>setCurrency(event.target.value)}>{AGREEMENT_CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div>
     <details className="rounded-xl border border-line p-3"><summary className="cursor-pointer font-medium text-forest">{e.handoverDetails} ({e.optional})</summary>
-    <label className="mt-3 block">{s.handover}<textarea className="field mt-1 w-full" rows={2} maxLength={500} value={handover} disabled={busy} onChange={event=>setHandover(event.target.value)}/></label>
+    <fieldset className="mt-3"><legend className="text-sm font-semibold text-forest">{j.pickup}</legend><div className="mt-2 flex flex-wrap gap-2">{handoverChoices.map(choice=><button type="button" key={choice} disabled={busy} aria-pressed={handover.split('\n')[0]===choice} className={`min-h-11 rounded-xl border px-3 py-2 text-sm ${handover.split('\n')[0]===choice?'border-forest bg-success-bg text-forest':'border-line'}`} onClick={()=>setHandover(current=>chooseHandover(current,choice,handoverChoices))}>{choice}</button>)}</div><p className="mt-2 text-xs text-muted">{j.handoverHelp}</p></fieldset>
+    <label className="mt-3 block" htmlFor={`handover-${match.id}`}>{s.handover}</label><textarea id={`handover-${match.id}`} className="field mt-1 w-full" rows={2} maxLength={500} value={handover} disabled={busy} onChange={event=>setHandover(event.target.value)}/>
     <div className="grid gap-3 sm:grid-cols-2"><label>{e.collection} ({e.optional})<input className="field mt-1 w-full min-w-0" type="date" min={today} value={collection} disabled={busy} onChange={event=>setCollection(event.target.value)}/></label><label>{e.delivery} ({e.optional})<input className="field mt-1 w-full min-w-0" type="date" min={collection||today} value={delivery} disabled={busy} onChange={event=>setDelivery(event.target.value)}/></label></div>
     <p className="mt-2 text-sm text-muted">{e.datesHint}</p></details>
     {!handover.trim()&&<p className="text-sm text-muted">{e.handoverPending}</p>}<p className="text-sm text-muted">{e.directShort}</p>
