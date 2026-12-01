@@ -157,4 +157,4 @@ test('missing context is distinguished from confirmed availability', async () =>
   assert.equal((await fetchMyMatches())[0].requestAvailability, 'unknown');
 });
 
-test('private order context preserves shopping bookings when the public parcel join is hidden',async()=>{tables.matches=[{...match('shop','traveler','accepted'),parcel:null}];tables.shopping_orders=[{match_id:'shop'}];const [m]=await fetchMyMatches();assert.equal(m.purchaseMode,'online_purchase');});
+test('private order context preserves shopping bookings when the public parcel join is hidden',async()=>{tables.matches=[{...match('shop','traveler','accepted'),parcel:null}];tables.shopping_orders=[{match_id:'shop',product_url:'https://shop.example/book'}];const [m]=await fetchMyMatches();assert.equal(m.purchaseMode,'online_purchase');assert.equal(m.productUrl,'https://shop.example/book');});

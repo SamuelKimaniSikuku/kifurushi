@@ -748,12 +748,12 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
   }>(
     (Array.isArray(feedback) ? feedback : []).map((f) => [f.match_id, f])
   );
-  const {data:shopping,error:shoppingError}=await supabase.from('shopping_orders').select('match_id');
+  const {data:shopping,error:shoppingError}=await supabase.from('shopping_orders').select('match_id,product_url');
   if(shoppingError) throw shoppingError;
-  const shoppingIds=new Set((shopping??[]).map(o=>o.match_id));
+  const shoppingProducts=new Map((shopping??[]).map(o=>[o.match_id,o.product_url]));
   return details.map((d) => {
     const state = states.get(d.id);
-    if(shoppingIds.has(d.id))d.purchaseMode='online_purchase';
+    if(shoppingProducts.has(d.id)){d.purchaseMode='online_purchase';d.productUrl=shoppingProducts.get(d.id)??d.productUrl;}
     // A hidden listing is different from an unknown weight. Use the
     // participant-scoped context, including an explicitly unset weight.
     return {

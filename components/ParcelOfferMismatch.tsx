@@ -22,7 +22,7 @@ export default function ParcelOfferMismatch({parcel,trips,onClose}:{parcel:Parce
   <ul className="mt-4 space-y-3">{trips.map(trip=><li key={trip.id} className="rounded-xl bg-sand p-3">
    <p className="font-medium text-forest">{label(trip.fromCountry)} → {label(trip.toCountry)} · {new Date(trip.date+'T12:00:00').toLocaleDateString(lang,{day:'numeric',month:'short',year:'numeric'})}</p>
    <p className="mt-1 text-sm text-muted">{s.accepts}: {trip.categories.map(c=>names[c]).join(', ')}</p>
-   <Link href={`/post/trip?edit=${encodeURIComponent(trip.id)}&next=${encodeURIComponent(returnTo)}#cats`} className="btn-primary mt-3 min-h-11">{s.edit}</Link>
+   <Link href={`/post/trip?edit=${encodeURIComponent(trip.id)}&next=${encodeURIComponent(returnTo)}#${parcel.purchaseMode==='online_purchase'?'shopping':'cats'}`} className="btn-primary mt-3 min-h-11">{s.edit}</Link>
   </li>)}</ul>
   <p className="mt-4 text-xs text-muted">{s.wrongCategory}</p>
  </dialog>;
