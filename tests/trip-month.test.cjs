@@ -19,8 +19,8 @@ const rows = [
   trip('other-route', '2026-12-14', { toCountry: 'TG' }),
 ];
 const ids = result => result.map(t => t.id);
-test('whole month includes both endpoints and excludes neighbouring months, full flights and wrong routes', () => {
-  assert.deepEqual(ids(filterUpcomingTrips(rows, filters, '2026-11-09')), ['dec-first', 'dec-last']);
+test('whole month includes both endpoints and keeps full trips and excludes neighbouring months and wrong routes', () => {
+  assert.deepEqual(ids(filterUpcomingTrips(rows, filters, '2026-11-09')), ['dec-first', 'full', 'dec-last']);
   assert.equal(rows[0].id, 'jan', 'filtering leaves source order intact');
 });
 test('current month excludes departed trips and still includes today', () => {
@@ -33,11 +33,11 @@ test('month search handles year boundaries and leap day', () => {
   assert.deepEqual(ids(filterUpcomingTrips(leap, { ...filters, month: '2028-02' }, '2028-01-01')), ['feb-first', 'leap']);
 });
 test('price sorting and route swap retain the selected month', () => {
-  assert.deepEqual(ids(filterUpcomingTrips(rows, { ...filters, sort: 'price' }, '2026-11-09')), ['dec-last', 'dec-first']);
+  assert.deepEqual(ids(filterUpcomingTrips(rows, { ...filters, sort: 'price' }, '2026-11-09')), ['dec-last', 'dec-first', 'full']);
   assert.deepEqual(ids(filterUpcomingTrips(rows, { ...filters, from: 'KE', to: 'FR' }, '2026-11-09')), ['reverse']);
 });
 test('any-date and existing depart-by searches keep their inclusive behaviour', () => {
-  assert.deepEqual(ids(filterUpcomingTrips(rows, { ...filters, month: '' }, '2026-11-09')), ['nov-last', 'dec-first', 'dec-last', 'jan']);
+  assert.deepEqual(ids(filterUpcomingTrips(rows, { ...filters, month: '' }, '2026-11-09')), ['nov-last', 'dec-first', 'full', 'dec-last', 'jan']);
   assert.deepEqual(ids(filterUpcomingTrips(rows, { ...filters, month: '', date: '2026-12-01' }, '2026-11-09')), ['nov-last', 'dec-first']);
 });
 test('all supported languages include month controls and empty-state recovery', () => {

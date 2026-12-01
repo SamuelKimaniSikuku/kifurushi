@@ -13,7 +13,7 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  const session={access_token:token,refresh_token:'test-only',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,token_type:'bearer',user};
  await context.addInitScript(({session})=>{localStorage.setItem('sb-bltaaidjhpkmwnsprenu-auth-token',JSON.stringify(session));localStorage.setItem('kifurushi.lang','en');},{session});
  const future=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
- const trip={id:tid,traveler_id:other,from_country:'FR',from_city:'Paris',to_country:'KE',to_city:'Nairobi',depart_date:future,space_kg:2,remaining_kg:2,booked_kg:0,price_per_kg:10,categories:['certificates'],created_at:new Date().toISOString(),profile:{id:other,full_name:'Sample Traveller',id_verified:true,rating:null,deliveries_completed:0}};
+ const trip={id:tid,traveler_id:other,from_country:'FR',from_city:'Paris',to_country:'KE',to_city:'Nairobi',depart_date:future,space_kg:2,remaining_kg:0,booked_kg:2,price_per_kg:10,categories:['certificates'],created_at:new Date().toISOString(),profile:{id:other,full_name:'Sample Traveller',id_verified:true,rating:null,deliveries_completed:0}};
  let failSave=false,showTrip=false,showParcel=false;
  const parcel={id:pid,sender_id:other,from_country:'FR',from_city:'Paris',to_country:'KE',to_city:'Nairobi',needed_by:future,weight_kg:0.05,description:'One birth certificate in an envelope',item_count:1,package_type:'envelope',weight_kind:'measured',budget_usd:10,categories:['certificates'],created_at:new Date().toISOString(),profile:{id:other,full_name:'Sample Sender',id_verified:false,rating:null}};
  await page.route('https://bltaaidjhpkmwnsprenu.supabase.co/**',async route=>{
@@ -27,7 +27,7 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
    writes.push({type:'parcel',body:req.postDataJSON()});data=pid;
   }
   else if(path==='/rest/v1/trips' && req.method()==='POST'){writes.push({type:'trip',body:req.postDataJSON()});data={id:tid};}
-  else if(path==='/rest/v1/trips')data=showTrip?[trip]:[];
+  else if(path==='/rest/v1/trips'){assert(!url.searchParams.has('remaining_kg'),'full trips must not be excluded');data=showTrip?[trip]:[];}
   else if(path==='/rest/v1/parcels')data=showParcel?[parcel]:[];
   else if(path==='/rest/v1/matches' && req.method()==='POST'){writes.push({type:'match',body:req.postDataJSON()});data={id:'match'};}
   else if(path.startsWith('/rest/v1/rpc/'))data=false;
@@ -80,16 +80,19 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  await page.setViewportSize({width:1440,height:1000});await page.locator('#cats').scrollIntoViewIfNeeded();await page.screenshot({path:'/private/tmp/kifurushi-trip-desktop.png',animations:'disabled'});
  await page.locator('button[type=submit]').click();await page.waitForURL('**/dashboard/listings?**');assert.deepEqual(writes.find(x=>x.type==='trip').body.categories,['certificates']);
  // Direct request explicitly rejects mixed goods before creating a parcel.
- showTrip=true;await page.goto(base+'/trips');await page.getByRole('button',{name:'Request this traveller',exact:true}).click();
- const dialog=page.getByRole('dialog');await dialog.waitFor();
+ showTrip=true;await page.goto(base+'/trips');await page.getByText('Space to confirm',{exact:true}).waitFor();await page.getByRole('button',{name:'Request this traveller',exact:true}).click();
+ const dialog=page.getByRole('dialog');await dialog.waitFor();await dialog.getByText('You can still send a request. The traveller must confirm extra space before accepting.',{exact:true}).waitFor();
  assert.equal(await dialog.getByRole('button',{name:'3 dresses Bag',exact:true}).count(),0);
  await dialog.getByRole('button',{name:'1 certificate Envelope',exact:true}).click();assert(await dialog.getByRole('radio',{name:'Envelope',exact:true}).isChecked());
  await dialog.getByRole('button',{name:'👕 Clothing',exact:true}).click();
  await dialog.getByText(/These items do not fit/).waitFor();assert(await dialog.locator('button[type=submit]').isDisabled());
  await dialog.getByRole('button',{name:'👕 Clothing',exact:true}).click();assert(!await dialog.locator('button[type=submit]').isDisabled());
  await page.setViewportSize({width:320,height:568});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:'/private/tmp/kifurushi-certificates-request-mobile.png',fullPage:true});
+ await dialog.locator('#q-weight').fill('0.05');await dialog.locator('#q-budget').fill('10');await dialog.getByRole('checkbox').check();
+ await dialog.locator('button[type=submit]').click();await dialog.waitFor({state:'hidden'});assert(writes.some(x=>x.type==='match'&&x.body.trip_id===tid));assert.equal(trip.remaining_kg,0);assert.equal(trip.booked_kg,2);
  // Public card keeps content primary, uses grams, and does not display document photos.
  showParcel=true;await page.goto(base+'/parcels');await page.getByRole('heading',{name:parcel.description,exact:true}).waitFor();await page.getByText('50 g',{exact:true}).waitFor();await page.getByText('Envelope',{exact:true}).waitFor();await page.screenshot({path:'/private/tmp/kifurushi-parcel-card.png',fullPage:true});
+ await page.addInitScript(()=>localStorage.removeItem('sb-bltaaidjhpkmwnsprenu-auth-token'));await page.goto(base+'/trips');await page.getByText('Space to confirm',{exact:true}).waitFor();await page.getByRole('button',{name:'Request this traveller',exact:true}).click();await page.waitForURL('**/auth?**');
  assert.deepEqual(errors,[]);console.log('PASS: editable parcel examples, bag selection, preview, unchanged unknown weight/count, contents re-confirmation, parcel posting, failed-save draft, restricted quick requests and small-screen cards; all writes mocked.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

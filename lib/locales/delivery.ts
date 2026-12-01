@@ -34,7 +34,7 @@ const en = {
   more: "More options",
   addWhatsapp: "Add WhatsApp number (optional)",
   status: {
-    requested: "Requested", accepted: "Agree details", escrow_paid: "Check parcel",
+    requested: "Requested", accepted: "Accepted", escrow_paid: "Check parcel",
     picked_up: "Collected", in_transit: "On the way", delivered: "Confirm delivery",
     released: "Completed", declined: "Declined", cancelled: "Cancelled", disputed: "Under review",
   } as Record<MatchStatus, string>,
@@ -64,7 +64,7 @@ export const deliveryCopy: Record<Lang, Copy> = {
     code: "Utiliser un code de livraison (facultatif)", updates: "Suivi du trajet (facultatif)", more: "Autres options",
     addWhatsapp: "Ajouter un numéro WhatsApp (facultatif)",
     status: {
-      requested: "Demandé", accepted: "Convenez des détails", escrow_paid: "Vérifiez le colis",
+      requested: "Demandé", accepted: "Accepté", escrow_paid: "Vérifiez le colis",
       picked_up: "Récupéré", in_transit: "En route", delivered: "Confirmer la livraison",
       released: "Terminé", declined: "Refusé", cancelled: "Annulé", disputed: "En cours d’examen",
     },
@@ -91,7 +91,7 @@ export const deliveryCopy: Record<Lang, Copy> = {
     code: "Tumia msimbo wa uwasilishaji (hiari)", updates: "Taarifa za safari (hiari)", more: "Chaguo zaidi",
     addWhatsapp: "Ongeza namba ya WhatsApp (hiari)",
     status: {
-      requested: "Imeombwa", accepted: "Kubalianeni maelezo", escrow_paid: "Kagua kifurushi",
+      requested: "Imeombwa", accepted: "Imekubaliwa", escrow_paid: "Kagua kifurushi",
       picked_up: "Kimechukuliwa", in_transit: "Njiani", delivered: "Thibitisha uwasilishaji",
       released: "Imekamilika", declined: "Imekataliwa", cancelled: "Imeghairiwa", disputed: "Inakaguliwa",
     },

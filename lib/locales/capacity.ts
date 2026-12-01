@@ -16,6 +16,8 @@ const en = {
  parcel: "This parcel", confirmAccept: "Confirm space and accept", minimumCapacity: "Enter at least {kg} kg, up to 46 kg, using one decimal place.",
  acceptFailed: "Could not confirm acceptance. Refresh the request to check its status before trying again.",
  acceptHint: "Tap Accept request to confirm extra space and accept together.",
+ spaceToConfirm: "Space to confirm",
+ requestFullHelp: "You can still send a request. The traveller must confirm extra space before accepting.",
 };
 export const capacityCopy: Record<Lang, typeof en> = {
  en,
@@ -30,6 +32,7 @@ export const capacityCopy: Record<Lang, typeof en> = {
   confirmTitle: "Confirmer la place pour ce colis", confirmHelp: "La place annoncée est insuffisante. Confirmez le nouveau poids total que vous pouvez transporter, puis acceptez la demande.",
   parcel: "Ce colis", confirmAccept: "Confirmer la place et accepter", minimumCapacity: "Indiquez au moins {kg} kg, jusqu’à 46 kg, avec une décimale.",
   acceptFailed: "Impossible de confirmer. Actualisez la demande pour vérifier son statut avant de réessayer.", acceptHint: "Appuyez sur Accepter la demande pour confirmer la place supplémentaire et accepter ensemble.",
+  spaceToConfirm: "Place à confirmer", requestFullHelp: "Vous pouvez envoyer une demande. Le voyageur doit confirmer la place supplémentaire avant d’accepter.",
  },
  sw: { title: "Nafasi ya safari yako", total: "Jumla", reserved: "Imehifadhiwa", available: "Iliyobaki",
   rule: "Maombi yanayosubiri hayahifadhi nafasi. Nafasi huhifadhiwa kwa uzito uliotajwa baada ya ombi kukubaliwa.",
@@ -42,5 +45,6 @@ export const capacityCopy: Record<Lang, typeof en> = {
   confirmTitle: "Thibitisha nafasi ya kifurushi hiki", confirmHelp: "Nafasi uliyoweka haitoshi. Thibitisha jumla mpya unayoweza kubeba, kisha ukubali ombi.",
   parcel: "Kifurushi hiki", confirmAccept: "Thibitisha nafasi na ukubali", minimumCapacity: "Weka angalau kilo {kg}, hadi kilo 46, kwa desimali moja.",
   acceptFailed: "Imeshindwa kuthibitisha. Sasisha ombi ukague hali yake kabla ya kujaribu tena.", acceptHint: "Bonyeza Kubali ombi ili uthibitishe nafasi ya ziada na ukubali pamoja.",
+  spaceToConfirm: "Thibitisha nafasi", requestFullHelp: "Bado unaweza kutuma ombi. Msafiri lazima athibitishe nafasi ya ziada kabla ya kukubali.",
  },
 };

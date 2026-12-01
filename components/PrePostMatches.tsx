@@ -12,7 +12,8 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, Package, Plane, Scale } from "lucide-react";
 import { fetchFittingTrips, fetchWaitingParcels } from "@/lib/db";
 import { ParcelRequest, Trip, ParcelCategory } from "@/lib/types";
-import { useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
+import { capacityCopy } from "@/lib/locales/capacity";
 import QuickRequest from "@/components/QuickRequest";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
 
@@ -32,6 +33,7 @@ export function FittingTrips({
   weightKg: string;
 }) {
   const t = useT();
+  const {lang} = useLang();
   const router = useRouter();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [requesting, setRequesting] = useState<Trip | null>(null);
@@ -84,7 +86,7 @@ export function FittingTrips({
               <p className="mt-0.5 text-xs text-muted">
                 {trip.fromCity} → {trip.toCity} ·{" "}
                 {t.recommend.departs(nice(trip.departDate))} · $
-                {trip.pricePerKg}/kg · {t.recommend.kgFree(trip.remainingKg)}
+                {trip.pricePerKg}/kg · {trip.remainingKg <= 0 || kg > trip.remainingKg ? capacityCopy[lang].spaceToConfirm : t.recommend.kgFree(trip.remainingKg)}
               </p>
               {Number.isFinite(kg) && kg > 0 && kg <= trip.remainingKg && (
                 <p className="mt-0.5 text-xs font-semibold text-forest">

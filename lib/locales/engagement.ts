@@ -11,6 +11,9 @@ const en = {
  whatsappHint: 'Your WhatsApp message includes a link back to this booking.',
  backHint: 'Welcome back. Your next delivery step is below.',
  dates: 'Dates',
+ accepted: 'Parcel accepted', acceptedHelp: 'Booking accepted. You can arrange the rest in Messages.', addDetails: 'Add details (optional)',
+ prepareHandover: 'Check parcel at handover', handoverDetails: 'Add handover details', handoverPending: 'Collection and delivery to arrange in Messages.',
+ detailsOptional: 'Fee and handover details are optional. Both people confirm any price offer.', directShort: 'Pay each other directly. No payment is taken here.',
 };
 export const engagementCopy: Record<Lang, typeof en> = {
  en,
@@ -23,6 +26,9 @@ export const engagementCopy: Record<Lang, typeof en> = {
  whatsappTitle: 'Gardez les détails de votre réservation ensemble', whatsappBody: 'Avant la remise, confirmez le prix et les modalités ici pour avoir le même accord.',
  recordFirst: 'Convenir des détails ici', continueWhatsapp: 'Continuer sur WhatsApp', whatsappHint: 'Votre message WhatsApp contient un lien vers cette réservation.',
  backHint: 'Bon retour. La prochaine étape de votre livraison est ci-dessous.', dates: 'Dates',
+ accepted: 'Colis accepté', acceptedHelp: 'Réservation acceptée. Vous pouvez organiser la suite dans Messages.', addDetails: 'Ajouter des détails (facultatif)',
+ prepareHandover: 'Vérifier le colis à la remise', handoverDetails: 'Ajouter les détails de remise', handoverPending: 'Collecte et livraison à organiser dans Messages.',
+ detailsOptional: 'Le prix et les détails de remise sont facultatifs. Toute offre de prix est confirmée par les deux personnes.', directShort: 'Payez-vous directement. Aucun paiement ici.',
  },
  sw: {
  feeNotRecorded: 'Ada haijarekodiwa', summary: 'Muhtasari wa nafasi', parcel: 'Kifurushi', reference: 'Nafasi', feePending: 'Ada ya kukubaliana', details: 'Maelezo ya nafasi',
@@ -33,5 +39,8 @@ export const engagementCopy: Record<Lang, typeof en> = {
  whatsappTitle: 'Hifadhi maelezo ya nafasi pamoja', whatsappBody: 'Kabla ya makabidhiano, thibitisheni ada na mipango hapa ili nyote muwe na rekodi ileile.',
  recordFirst: 'Kubalianeni maelezo hapa', continueWhatsapp: 'Endelea kwenye WhatsApp', whatsappHint: 'Ujumbe wako wa WhatsApp una kiungo cha kurudi kwenye nafasi hii.',
  backHint: 'Karibu tena. Hatua inayofuata ya uwasilishaji wako iko hapa chini.', dates: 'Tarehe',
+ accepted: 'Kifurushi kimekubaliwa', acceptedHelp: 'Ombi limekubaliwa. Panga yaliyobaki kwenye Ujumbe.', addDetails: 'Ongeza maelezo (hiari)',
+ prepareHandover: 'Kagua kifurushi wakati wa makabidhiano', handoverDetails: 'Ongeza maelezo ya makabidhiano', handoverPending: 'Kuchukua na kuwasilisha kutapangwa kwenye Ujumbe.',
+ detailsOptional: 'Ada na maelezo ya makabidhiano ni hiari. Nyote wawili mnathibitisha pendekezo lolote la bei.', directShort: 'Lipaneni moja kwa moja. Hakuna malipo yanayochukuliwa hapa.',
  },
 };

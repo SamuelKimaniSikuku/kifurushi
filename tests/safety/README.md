@@ -167,6 +167,23 @@ check permissions, invalid totals, rollback, duplicate bookings and cancellation
 The capacity browser test covers the confirmation, cancellation without writes,
 failed-action retry and mobile/desktop layouts.
 
+Open upcoming trips remain discoverable and requestable even at zero recorded
+space. Their cards say “Space to confirm”; a proposal does not reserve capacity.
+Acceptance still uses the normal capacity checks or the traveller's explicit
+extra-capacity confirmation. Route, date, ownership and item restrictions remain.
+
+An accepted booking without any price-offer history shows “Parcel accepted”.
+Fee and handover details can be added optionally; dates and arrangements are
+collapsed until requested. A fee-only offer explicitly records that handover is
+still to be arranged, and remains subject to the other participant's agreement.
+“Check parcel at handover” uses the existing `advance_match` transition for
+bookings with no offers. It does not collect payment or confirm collection.
+Identity and inspection checks still guard physical collection. No new migration
+is needed for these UI changes. `accept-capacity.test.sql` covers a full-trip
+proposal and the no-offer path, including the identity/inspection guards;
+`tests/browser/parcel-contents.cjs` and `tests/browser/delivery-return.cjs` cover
+requesting a full trip and optional booking details with mocked writes only.
+
 ## Pending requests for already-booked parcels
 
 Apply `20261109104216_match_listing_context.sql` before deploying the app. It

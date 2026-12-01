@@ -11,11 +11,12 @@ import { formatBookingDate, validBookingDates, type DeliveryBookingSummary, type
 import { recordDeliveryEngagement } from '@/lib/deliveryEngagement';
 import type { DeliveryAction } from '@/lib/deliveryReturn';
 import type { MatchDetail } from '@/lib/db';
+import { displayWeight } from '@/lib/parcelContents';
 
 /** One compact booking card; detailed terms stay in an accessible dialog. */
-export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,actionHref,onChanged,openRequest=0,whatsappUrl}:{
+export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,actionHref,onChanged,onHandoverReady,openRequest=0,whatsappUrl}:{
  match:MatchDetail;myUserId:string;paused:boolean;refreshKey:string;action:DeliveryAction;actionHref:string;
- onChanged:()=>void;openRequest?:number;whatsappUrl?:string;
+ onChanged:()=>void;onHandoverReady:()=>void;openRequest?:number;whatsappUrl?:string;
 }) {
  const {lang}=useLang(),s=bookingCopy[lang],e=engagementCopy[lang],r=deliveryReturnCopy[lang];
  const locale=lang==='fr'?'fr-FR':lang==='sw'?'sw-KE':'en-GB';
@@ -56,6 +57,7 @@ export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,a
  },[match.id,refresh]);
  const offers=summary?.offers,current=offers?.find(o=>o.status==='pending'||o.status==='accepted');
  const writable=match.status==='accepted'&&!paused;
+ const simpleBooking=writable && summary!=null && offers?.length===0;
  const past=offers?.filter(o=>o.id!==current?.id)??[];
  const money=(o:Offer)=>new Intl.NumberFormat(locale,{style:'currency',currency:o.currency,currencyDisplay:'code'}).format(o.amount);
  const today=new Date().toISOString().slice(0,10);
@@ -78,18 +80,24 @@ export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,a
   finally{if(live.current)setBusy(false);}
  }
  function recordWhatsapp(){openedWhatsapp.current=true;leftPage.current=false;returned.current=false;void recordDeliveryEngagement(match.id,'whatsapp_opened');}
+ async function prepareHandover(){
+  if(busy||!simpleBooking)return;setBusy(true);setError('');
+  try {const {error}=await supabase.rpc('advance_match',{p_match_id:match.id});if(error)throw error;onChanged();onHandoverReady();}
+  catch {setError(s.failed);await refresh().catch(()=>{});}
+  finally {setBusy(false);}
+ }
  const primary=action==='agree'&&current?.status==='pending'&&current.proposer_id===myUserId?s.reviewOfferButton:r.actions[action];
  return <section aria-label={e.summary} className="shrink-0 border-b border-line bg-sand/50 px-4 py-3 text-sm">
   <div className="flex items-start justify-between gap-3">
    <div className="min-w-0 flex-1"><p className="flex items-center gap-2 font-semibold text-forest"><Package size={16} className="shrink-0" aria-hidden/><span className="truncate" title={summary?.contents}>{summary?.contents||e.parcel}</span></p>
-    <p className="mt-1 text-muted">{summary?.weight_kg!=null?`${summary.weight_kg} kg`:match.parcelWeightKg!=null?`${match.parcelWeightKg} kg`:summary?s.unknown:e.loading}</p></div>
-   <div className="shrink-0 text-right"><p className="font-semibold text-forest">{current?money(current):['requested','accepted'].includes(match.status)?e.feePending:e.feeNotRecorded}</p><p className="mt-1 text-xs text-muted">{current?.status==='accepted'?s.agreed:current?s.pending:''}</p></div>
+    <p className="mt-1 text-muted">{summary?.weight_kg!=null?displayWeight(summary.weight_kg):match.parcelWeightKg!=null?displayWeight(match.parcelWeightKg):summary?s.unknown:e.loading}</p></div>
+   <div className="shrink-0 text-right"><p className="font-semibold text-forest">{current?money(current):match.status==='accepted'?e.accepted:match.status==='requested'?e.feePending:e.feeNotRecorded}</p><p className="mt-1 text-xs text-muted">{current?.status==='accepted'?s.agreed:current?s.pending:''}</p></div>
   </div>
   {current?.collection_date&&<p className="mt-1 text-xs text-muted">{e.collection}: {date(current.collection_date)}{current.delivery_date?` · ${e.delivery}: ${date(current.delivery_date)}`:''}</p>}
   {!current?.collection_date&&current?.delivery_date&&<p className="mt-1 text-xs text-muted">{e.delivery}: {date(current.delivery_date)}</p>}
   <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-   {action==='agree'&&!paused?<button type="button" disabled={!summary} className="btn-primary min-h-11 text-sm" onClick={openAgreement}>{primary}</button>:<a href={actionHref} className="btn-primary min-h-11 text-sm">{primary}</a>}
-   <button type="button" className="min-h-11 font-medium text-forest underline underline-offset-2" onClick={()=>{setEditing(false);setViewing(true);}}>{e.details}</button>
+   {simpleBooking?<><p className="w-full text-muted">{e.acceptedHelp}</p><button type="button" disabled={busy} className="btn-ghost min-h-11 text-sm" onClick={prepareHandover}>{e.prepareHandover}</button></>:action==='agree'&&!paused?<button type="button" disabled={!summary} className="btn-primary min-h-11 text-sm" onClick={openAgreement}>{primary}</button>:<a href={actionHref} className="btn-primary min-h-11 text-sm">{primary}</a>}
+   <button type="button" className="min-h-11 font-medium text-forest underline underline-offset-2" onClick={()=>{if(simpleBooking)edit();else{setEditing(false);setViewing(true);}}}>{simpleBooking?e.addDetails:e.details}</button>
    {whatsappUrl&&<a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-forest underline underline-offset-2" onClick={event=>{
     if(writable){event.preventDefault();setWhatsappPrompt(true);void recordDeliveryEngagement(match.id,'whatsapp_prompt');}
     else recordWhatsapp();
@@ -104,7 +112,7 @@ export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,a
   </dialog>
   <dialog ref={dialog} onCancel={event=>{if(busy)event.preventDefault();else{setViewing(false);setEditing(false);}}} onClose={()=>{setViewing(false);setEditing(false);}} className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-black/40" aria-label={e.summary}>
    <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-forest">{e.summary}</h2><button type="button" disabled={busy} className="btn-ghost min-h-11" onClick={()=>setViewing(false)}>{s.close}</button></div>
-   <p className="font-medium">{match.route}</p><p className="mt-1 break-words">{summary?.contents}</p><p className="mt-1 text-muted">{summary?.weight_kg!=null?`${summary.weight_kg} kg`:summary?s.unknown:e.loading}</p>
+   <p className="font-medium">{match.route}</p><p className="mt-1 break-words">{summary?.contents}{summary?.weight_kg!=null?` · ${displayWeight(summary.weight_kg)}`:''}</p>
    {current&&!editing?<div className="mt-4 rounded-xl bg-sand p-4">
     <p className="font-semibold text-forest">{current.status==='accepted'?s.agreed:s.pending} · {money(current)}</p>
     <p className="mt-2 whitespace-pre-wrap break-words">{current.handover}</p>
@@ -121,21 +129,23 @@ export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,a
    </div>:writable&&!editing&&summary&&<button type="button" className="btn-primary mt-4 min-h-11" onClick={edit}>{s.propose}</button>}
    {paused&&<p className="mt-2 text-muted">{s.paused}</p>}
    {editing&&writable&&<form className="mt-4 space-y-3 pb-1" onSubmit={event=>{
-    event.preventDefault();if(!agreementMessage(fee,currency,handover,lang)){setError(s.invalid);return;}
+    event.preventDefault();const arrangements=handover.trim()||e.handoverPending;if(!agreementMessage(fee,currency,arrangements,lang)){setError(s.invalid);return;}
     if(!validBookingDates(collection,delivery,today)){setError(e.invalidDates);return;}
     const key=JSON.stringify([match.id,fee,currency,handover,previous,collection,delivery]);
     if(submission.current?.key!==key)submission.current={key,id:crypto.randomUUID()};
-    void act(()=>supabase.rpc('propose_delivery_offer',{p_match:match.id,p_id:submission.current!.id,p_amount:Number(fee),p_currency:currency,p_handover:handover.trim(),p_previous:previous,p_collection_date:collection||null,p_delivery_date:delivery||null}));
+    void act(()=>supabase.rpc('propose_delivery_offer',{p_match:match.id,p_id:submission.current!.id,p_amount:Number(fee),p_currency:currency,p_handover:arrangements,p_previous:previous,p_collection_date:collection||null,p_delivery_date:delivery||null}));
    }}>
     <div className="grid grid-cols-2 gap-3"><label>{s.fee}<input className="field mt-1 w-full" type="number" inputMode="decimal" min="0" max="1000000" step="0.01" required value={fee} disabled={busy} onChange={event=>setFee(event.target.value)}/></label><label>{s.currency}<select className="field mt-1 w-full" value={currency} disabled={busy} onChange={event=>setCurrency(event.target.value)}>{AGREEMENT_CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></label></div>
-    <label className="block">{s.handover}<textarea className="field mt-1 w-full" rows={2} maxLength={500} required value={handover} disabled={busy} onChange={event=>setHandover(event.target.value)}/></label>
+    <details className="rounded-xl border border-line p-3"><summary className="cursor-pointer font-medium text-forest">{e.handoverDetails} ({e.optional})</summary>
+    <label className="mt-3 block">{s.handover}<textarea className="field mt-1 w-full" rows={2} maxLength={500} value={handover} disabled={busy} onChange={event=>setHandover(event.target.value)}/></label>
     <div className="grid gap-3 sm:grid-cols-2"><label>{e.collection} ({e.optional})<input className="field mt-1 w-full min-w-0" type="date" min={today} value={collection} disabled={busy} onChange={event=>setCollection(event.target.value)}/></label><label>{e.delivery} ({e.optional})<input className="field mt-1 w-full min-w-0" type="date" min={collection||today} value={delivery} disabled={busy} onChange={event=>setDelivery(event.target.value)}/></label></div>
-    <p className="text-muted">{e.datesHint}</p><p className="text-muted">{s.direct}</p>
+    <p className="mt-2 text-sm text-muted">{e.datesHint}</p></details>
+    {!handover.trim()&&<p className="text-sm text-muted">{e.handoverPending}</p>}<p className="text-sm text-muted">{e.directShort}</p>
     <div className="flex gap-2"><button disabled={busy} className="btn-primary min-h-11">{s.send}</button><button type="button" disabled={busy} className="btn-ghost min-h-11" onClick={()=>{setEditing(false);if(!current)setViewing(false);}}>{s.cancel}</button></div>
    </form>}
    {!editing&&<p className="mt-4 text-muted">{e.reviewBenefit}</p>}
    {past.length>0&&<details className="mt-2"><summary className="min-h-11 cursor-pointer text-muted">{s.history} ({past.length})</summary><ul className="max-h-48 space-y-3 overflow-y-auto">{past.map(o=><li key={o.id} className="border-t border-line pt-2"><p className="font-medium">{money(o)} · {o.status==='declined'?s.declined:s.superseded}</p><p className="text-muted">{o.proposer_id===myUserId?s.you:s.partner} · {new Date(o.created_at).toLocaleString(locale)}</p><p className="whitespace-pre-wrap break-words">{o.handover}</p>{(o.collection_date||o.delivery_date)&&<p className="mt-1 text-muted">{e.collection}: {date(o.collection_date)} · {e.delivery}: {date(o.delivery_date)}</p>}</li>)}</ul></details>}
-   <p className="mt-4 break-all border-t border-line pt-3 text-xs text-muted">{e.reference}: {match.id}</p>
+   {!editing&&<details className="mt-4 border-t border-line pt-3 text-xs text-muted"><summary className="cursor-pointer">{e.reference}</summary><p className="mt-2 break-all">{match.id}</p></details>}
    {error&&<p role="alert" className="mt-2 text-danger">{error} <button type="button" disabled={busy} className="min-h-11 underline" onClick={()=>refresh().then(()=>setError('')).catch(()=>setError(e.failed))}>{s.retry}</button></p>}
   </dialog>
  </section>;

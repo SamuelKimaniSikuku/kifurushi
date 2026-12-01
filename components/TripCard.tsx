@@ -12,6 +12,7 @@ import { categoryNames, parcelContentsCopy } from "@/lib/locales/parcelContents"
 import ShareListing from "@/components/ShareListing";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
 import { safetyCopy } from "@/lib/locales/safety";
+import { capacityCopy } from "@/lib/locales/capacity";
 
 export default function TripCard({
   trip,
@@ -32,6 +33,8 @@ export default function TripCard({
 }) {
   const t = useT();
   const { lang } = useLang();
+  const capacity = capacityCopy[lang];
+  const full = trip.remainingKg <= 0;
   const date = new Date(`${trip.departDate}T12:00:00`).toLocaleDateString(lang, {
     weekday: "short",
     day: "numeric",
@@ -96,11 +99,11 @@ export default function TripCard({
             ${trip.pricePerKg}
             <span className="text-xs font-medium text-muted">/kg</span>
           </div>
-          <div className="mt-1 text-xs text-muted">
+          {!full && <div className="mt-1 text-xs text-muted">
             ~ ${anchorPrice} / {exampleKg} kg
-          </div>
+          </div>}
           <div className="mt-1.5">
-            <div className="text-sm text-muted">{t.experience.available(trip.remainingKg)}</div>
+            <div className="text-sm text-muted">{full ? capacity.spaceToConfirm : t.experience.available(trip.remainingKg)}</div>
             <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-sand-deep">
               <div
                 className="h-full rounded-full bg-leaf"
@@ -134,6 +137,8 @@ export default function TripCard({
       {trip.notes && (
         <p className="line-clamp-2 text-sm text-muted">{trip.notes}</p>
       )}
+
+      {full && <p className="rounded-xl bg-sand px-3 py-2 text-sm text-muted">{capacity.requestFullHelp}</p>}
 
       {trip.categoriesAccepted.length === 1 && trip.categoriesAccepted[0] === "certificates" && <p className="rounded-xl bg-success-bg px-3 py-2 text-sm font-semibold text-forest">🔒 {parcelContentsCopy[lang].locked}</p>}
       <div className="flex flex-wrap gap-1.5">

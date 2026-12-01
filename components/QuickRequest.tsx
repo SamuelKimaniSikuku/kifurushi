@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Package, X } from "lucide-react";
 import { requestWeightSchema } from "@/lib/validation";
 import { requestWeightCopy } from "@/lib/locales/requestWeight";
+import { capacityCopy } from "@/lib/locales/capacity";
 import { addParcel, requestMatch } from "@/lib/db";
 import ContentsDeclaration from "./ContentsDeclaration";
 import { briefDeclaration, declarationSchema, emptyDeclaration } from "@/lib/parcelSafety";
@@ -135,6 +136,7 @@ export default function QuickRequest({
           </button>
         </div>
 
+        {(trip.remainingKg <= 0 || weightNum > trip.remainingKg) && <p className="mt-4 rounded-xl bg-sand p-3 text-sm text-muted">{capacityCopy[lang].requestFullHelp}</p>}
         <form onSubmit={submit} className="mt-5 space-y-4" noValidate>
           <fieldset disabled={busy || uploading || !!createdParcelId} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">

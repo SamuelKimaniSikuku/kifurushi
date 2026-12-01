@@ -124,7 +124,6 @@ export async function fetchTrips(): Promise<Trip[]> {
     .from("trips")
     .select(TRIP_SELECT)
     .eq("status", "open")
-    .gt("remaining_kg", 0) // full suitcases drop out of the listing
     .gte("depart_date", new Date().toISOString().slice(0, 10))
     .order("depart_date", { ascending: true });
   if (error) throw error;
@@ -254,10 +253,8 @@ export async function fetchLeaderboard(): Promise<LeaderLine[]> {
 
 /**
  * The trips a sender could request RIGHT NOW instead of posting a parcel and
- * waiting. Same rules the database enforces at match time — corridor, flight
- * on or before the deadline, weight within remaining space — so anything shown
- * here is guaranteed requestable. Own trips are excluded: you can't carry for
- * yourself.
+ * waiting. Requests can discuss extra capacity; only acceptance reserves space.
+ * Keep the corridor/date rules and exclude the sender's own trips.
  */
 export async function fetchFittingTrips(
   fromCountry: string,
@@ -276,9 +273,8 @@ export async function fetchFittingTrips(
     .eq("from_country", fromCountry)
     .eq("to_country", toCountry)
     .gte("depart_date", today)
-    .gte("remaining_kg", weightKg > 0 ? weightKg : 0.1)
     .order("depart_date", { ascending: true })
-    .limit(4);
+    .limit(100);
   if (neededBy) q = q.lte("depart_date", neededBy);
 
   const { data, error } = await q;
@@ -286,6 +282,7 @@ export async function fetchFittingTrips(
   return ((data ?? []) as unknown as TripRow[])
     .map(mapTrip)
     .filter((t) => t.travelerId !== uid)
+    .sort((a,b) => Number(b.remainingKg > 0 && b.remainingKg >= weightKg) - Number(a.remainingKg > 0 && a.remainingKg >= weightKg) || a.departDate.localeCompare(b.departDate))
     .slice(0, 3);
 }
 
@@ -373,8 +370,7 @@ export async function fitForTrip(
 export async function fitForParcel(
   fromCountry: string,
   toCountry: string,
-  neededBy: string,
-  weightKg: number
+  neededBy: string
 ): Promise<CorridorFit> {
   const today = new Date().toISOString().slice(0, 10);
   const { data, error } = await supabase
@@ -383,8 +379,7 @@ export async function fitForParcel(
     .eq("status", "open")
     .eq("from_country", fromCountry)
     .eq("to_country", toCountry)
-    .gte("depart_date", today)
-    .gte("remaining_kg", weightKg > 0 ? weightKg : 0.1);
+    .gte("depart_date", today);
   if (error) throw error;
 
   const dates = (data ?? []).map((r) => r.depart_date as string);

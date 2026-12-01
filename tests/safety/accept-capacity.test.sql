@@ -30,6 +30,12 @@ insert into public.matches(trip_id,parcel_id,requester_id) values('40000000-0000
 select test.denied(format('select public.accept_match_with_capacity(%L,11)',:'own_mid'),'other party','traveller cannot answer their own proposal');
 select public.respond_match(:'full_mid',true);
 select test.ok((select remaining_kg=0 and booked_kg=10 from public.trips where id='40000000-0000-4000-8000-000000000004'),'accepted booking fills trip; pending requests add nothing');
+savepoint full_request;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select public.save_parcel(:'payload'::jsonb||'{"weightKg":0.05}','[{"description":"Another small certificate"}]','{}',true) as fresh_pid \gset
+insert into public.matches(trip_id,parcel_id,requester_id) values('40000000-0000-4000-8000-000000000004',:'fresh_pid',auth.uid());
+select test.ok((select remaining_kg=0 and booked_kg=10 from public.trips where id='40000000-0000-4000-8000-000000000004'),'a sender can request an already full trip without changing capacity');
+rollback to savepoint full_request;
 select test.denied(format('select public.respond_match(%L,true)',:'mid'),'not enough space','normal acceptance never silently changes capacity');
 select test.denied(format('select public.accept_match_with_capacity(%L,9)',:'mid'),'Capacity changed','combined action cannot reduce total space');
 select test.denied(format('select public.accept_match_with_capacity(%L,10)',:'mid'),'not enough space','insufficient confirmed capacity rejected');
@@ -49,6 +55,15 @@ select test.ok((select space_kg=10.1 and booked_kg=10.05 and remaining_kg=.05 fr
 select test.ok((select status='accepted' from public.matches where id=:'mid'),'50 g request accepted');
 select test.denied(format('select public.accept_match_with_capacity(%L,11)',:'mid'),'not awaiting','repeat cannot reserve twice or add more capacity');
 select test.ok((select space_kg=10.1 and booked_kg=10.05 from public.trips where id='40000000-0000-4000-8000-000000000004'),'repeat leaves capacity unchanged');
+savepoint optional_details;
+select public.advance_match(:'mid');
+select test.ok((select status='escrow_paid' from public.matches where id=:'mid'),'accepted parcel can prepare for handover without a price offer');
+select test.denied(format('select public.advance_match(%L)',:'mid'),'identity verification','optional details never skip identity verification');
+reset role;
+update public.profiles set id_verified=true where id='20000000-0000-4000-8000-000000000002';
+set local role authenticated;
+select test.denied(format('select public.advance_match(%L)',:'mid'),'inspection','optional details never skip physical parcel checks');
+rollback to savepoint optional_details;
 select public.cancel_match(:'mid');
 select test.ok((select space_kg=10.1 and booked_kg=10 and remaining_kg=.1 from public.trips where id='40000000-0000-4000-8000-000000000004'),'cancellation releases only this parcel and retains confirmed total');
 rollback;
