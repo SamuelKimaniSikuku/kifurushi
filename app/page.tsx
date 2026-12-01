@@ -10,6 +10,7 @@ import Leaderboard from "@/components/Leaderboard";
 import HowToStart from "@/components/HowToStart";
 import RouteSearch from "@/components/RouteSearch";
 import UpcomingTravellers from "@/components/UpcomingTravellers";
+import ShoppingGuide from "@/components/ShoppingGuide";
 import SavingsBanner from "@/components/SavingsBanner";
 
 // These are navigation shortcuts, not claims about availability or prices.
@@ -52,6 +53,8 @@ export default function Home() {
           })}
         </div>
       </div>
+
+      <div className="mx-auto max-w-6xl px-4 pt-8 md:pt-12"><ShoppingGuide columns /></div>
 
       <UpcomingTravellers />
 
