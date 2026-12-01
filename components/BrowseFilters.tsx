@@ -48,9 +48,24 @@ export default function BrowseFilters({ kind, filters, update, clear, pending }:
         <button type="button" className="btn-ghost min-h-12 w-full sm:ml-auto sm:w-auto" onClick={clear} disabled={!filters.from && !filters.to && !filters.date && !filters.month}>{t.clear}</button>
       </div> : <>
         <div className="min-w-0"><label className="field-label" htmlFor="parcels-date">{t.travelOn}</label><input id="parcels-date" type="date" className="field" value={filters.date} onChange={(event) => update({ date: event.target.value })} /></div>
-        <button type="button" className="btn-ghost min-h-12 w-full lg:w-auto" onClick={clear} disabled={!filters.from && !filters.to && !filters.date}>{t.clear}</button>
+        <button type="button" className="btn-ghost min-h-12 w-full lg:w-auto" onClick={clear} disabled={!filters.from && !filters.to && !filters.date && (!filters.parcelType || filters.parcelType === "all")}>{t.clear}</button>
       </>}
     </fieldset>
     <p className="mt-3 text-sm text-muted">{t.dateNote}</p>
+    {kind === "parcels" && <fieldset className="mt-5 flex flex-wrap gap-2" disabled={pending}>
+      <legend className="sr-only">{t.parcelType}</legend>
+      {([
+        ["all", t.allParcelTypes],
+        ["parcel", t.parcelsToSend],
+        ["online_purchase", t.onlinePurchases],
+      ] as const).map(([value, label]) => {
+        const selected = (filters.parcelType ?? "all") === value;
+        return <button key={value} type="button" aria-pressed={selected}
+          onClick={() => update({ parcelType: value })}
+          className={`min-h-11 rounded-full border px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 disabled:cursor-wait ${selected ? "border-forest bg-forest text-white" : "border-line bg-white text-forest hover:border-forest"}`}>
+          {label}
+        </button>;
+      })}
+    </fieldset>}
   </>;
 }

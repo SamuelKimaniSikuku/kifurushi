@@ -6,6 +6,7 @@ export interface RouteFilters {
   date: string;
   month: string;
   sort: "date" | "price" | "budget";
+  parcelType?: "all" | "parcel" | "online_purchase";
 }
 
 const countryCodes = new Set(ALL_COUNTRIES.map((country) => country.code));
@@ -22,11 +23,13 @@ export function readRouteFilters(params: Pick<URLSearchParams, "get">, path: "/t
   const month = params.get("month") ?? "";
   const validMonth = path === "/trips" && isTravelMonth(month);
   const sort = params.get("sort");
+  const parcelType = params.get("type");
   return {
     from: country(params.get("from")), to: country(params.get("to")),
     date: !validMonth && validDate ? date : "",
     month: validMonth ? month : "",
     sort: sort === "price" || sort === "budget" ? sort : "date",
+    ...(path === "/parcels" ? { parcelType: parcelType === "parcel" || parcelType === "online_purchase" ? parcelType : "all" as const } : {}),
   };
 }
 
@@ -37,6 +40,7 @@ export function browseHref(path: "/trips" | "/parcels", filters: Partial<RouteFi
   if (path === "/trips" && filters.month && isTravelMonth(filters.month)) params.set("month", filters.month);
   else if (filters.date) params.set("date", filters.date);
   if (filters.sort && filters.sort !== "date") params.set("sort", filters.sort);
+  if (path === "/parcels" && (filters.parcelType === "parcel" || filters.parcelType === "online_purchase")) params.set("type", filters.parcelType);
   return params.size ? `${path}?${params}` : path;
 }
 

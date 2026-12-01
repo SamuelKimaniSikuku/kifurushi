@@ -31,7 +31,7 @@ function ParcelsContent() {
   const [attention, setAttention] = useState<Attention | null>(null);
   const [parcels, setParcels] = useState<ParcelRequest[]>([]);
   const browse = useBrowseFilters("/parcels");
-  const { from, to, date, sort } = browse.filters;
+  const { from, to, date, sort, parcelType } = browse.filters;
   const x = t.experience;
   const [loadError, setLoadError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -59,11 +59,12 @@ function ParcelsContent() {
     parcels.filter((item) =>
       (!from || item.fromCountry === from) &&
       (!to || item.toCountry === to) &&
-      (!date || item.neededBy >= date)
+      (!date || item.neededBy >= date) &&
+      (!parcelType || parcelType === "all" || (item.purchaseMode ?? "parcel") === parcelType)
     ).sort((a, b) => sort === "budget"
       ? b.budgetUsd - a.budgetUsd || a.neededBy.localeCompare(b.neededBy)
       : a.neededBy.localeCompare(b.neededBy)),
-    [parcels, from, to, date, sort]
+    [parcels, from, to, date, sort, parcelType]
   );
 
   async function handleOffer(parcel: ParcelRequest) {
