@@ -225,7 +225,17 @@ function PostParcelForm() {
   useEffect(() => { setDupWarning(false); }, [form.fromCountry, form.toCountry, form.neededBy]);
 
   // Clear stale submit errors as soon as the sender corrects the form/checkbox.
-  useEffect(() => { setErrors(touchedErrors(parcelSchema, form, touched)); }, [form, touched, declaration]);
+  useEffect(() => {
+    setErrors(current => {
+      const next = touchedErrors(parcelSchema, form, touched);
+      // These controls are validated separately; keep their messages until the
+      // member changes the selection instead of clearing them on the next render.
+      for (const key of ["cats", "packageType", "itemCount"]) {
+        if (current[key]) next[key] = current[key];
+      }
+      return next;
+    });
+  }, [form, touched, declaration]);
 
   const set = (k: string) => (v: string) => {
     setForm((f) => ({ ...f, [k]: v }));
