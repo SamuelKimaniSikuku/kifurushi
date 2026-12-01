@@ -1,4 +1,5 @@
 "use client";
+import { helpCopy } from '@/lib/locales/help';
 
 import Link from "next/link";
 import { Lock, ShieldCheck } from "lucide-react";
@@ -44,6 +45,7 @@ export default function Footer() {
             <li><Link href="/safety#security" className="block py-1.5 text-white/70 transition hover:text-white">{t.footer.platformSecurity}</Link></li>
             <li><Link href="/terms" className="block py-1.5 text-white/70 transition hover:text-white">{t.footer.terms}</Link></li>
             <li><Link href="/privacy" className="block py-1.5 text-white/70 transition hover:text-white">{t.footer.privacy}</Link></li>
+            <li><Link href="/get-started" className="block py-1.5 text-white/70 transition hover:text-white">{helpCopy[lang].title}</Link></li>
             <li><Link href="/faq" className="block py-1.5 text-white/70 transition hover:text-white">{t.footer.faqLink}</Link></li>
           </ul>
         </div>
@@ -54,6 +56,10 @@ export default function Footer() {
           <p className="text-sm leading-relaxed text-white/70">
             {t.footer.coverageText}
           </p>
+          <ul className="mt-4 text-sm">
+            <li><Link href="/press" className="block py-1.5 text-white/70 transition hover:text-white">{helpCopy[lang].press}</Link></li>
+            <li><Link href="/stories" className="block py-1.5 text-white/70 transition hover:text-white">{helpCopy[lang].stories}</Link></li>
+          </ul>
         </div>
       </div>
       <div className="border-t border-white/10">

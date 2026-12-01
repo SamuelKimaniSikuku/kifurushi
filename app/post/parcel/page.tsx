@@ -1,4 +1,5 @@
 "use client";
+import { helpCopy } from '@/lib/locales/help';
 
 import { readPostRoute, safeReturnPath } from "@/lib/routes";
 
@@ -357,10 +358,13 @@ function PostParcelForm() {
               onChange={(e) => set("budgetUsd")(e.target.value)}
               onBlur={touch("budgetUsd")}
               {...err("budgetUsd")}
+              placeholder="20"
+              aria-describedby={errors.budgetUsd ? "budgetUsd-error budgetUsd-hint" : "budgetUsd-hint"}
             />
             {errors.budgetUsd && (
               <p id="budgetUsd-error" className="field-error">{errors.budgetUsd}</p>
             )}
+            <p id="budgetUsd-hint" className="mt-1 text-xs text-muted">{helpCopy[lang].budgetExample}</p>
             <a href="/compare-delivery-costs" target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-11 items-center text-xs font-semibold text-forest underline underline-offset-4">{deliveryCostCopy[lang].formLink}</a>
           </div>
         </div>
