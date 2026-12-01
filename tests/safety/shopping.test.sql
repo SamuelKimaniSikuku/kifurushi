@@ -24,6 +24,8 @@ select test.denied($q$select public.update_shopping_order('50000000-0000-4000-80
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
 select public.respond_match('50000000-0000-4000-8000-000000000005',true);
 select test.ok((select count(*)=1 from public.shopping_orders),'accepted online booking creates private order');
+select test.ok((select count(*)=0 from public.parcels where id=:'parcel'),'booked parcel is hidden from public discovery');
+select test.ok((select product_url='https://shop.example/book' from public.shopping_orders),'traveller retains the agreed product link after acceptance');
 select test.denied($q$update public.trips set accepts_shopping=false,shopping_receive_by=null where id='40000000-0000-4000-8000-000000000004'$q$,'Resolve','cannot remove an accepted shopping commitment');
 select test.denied($q$update public.shopping_orders set receiving_address='Changed directly'$q$,'permission denied','direct client writes denied');
 select test.denied($q$select public.update_shopping_order('50000000-0000-4000-8000-000000000005','ordered','{}')$q$,'buyer','traveller cannot impersonate buyer');

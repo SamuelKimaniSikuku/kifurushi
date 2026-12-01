@@ -14,7 +14,7 @@ export function acceptsShopping(trip:{acceptsShopping?:boolean;shoppingReceiveBy
  return parcel.purchaseMode!=='online_purchase' || (trip.acceptsShopping===true && !!trip.shoppingReceiveBy && trip.shoppingReceiveBy>=today);
 }
 export interface ShoppingOrder {
- match_id:string; receive_by:string; receiving_address:string|null; tracking_reference:string|null;
+ match_id:string; product_url:string; receive_by:string; receiving_address:string|null; tracking_reference:string|null;
  expected_date:string|null; ordered_at:string|null; received_at:string|null; received_weight_kg:number|null; photo_paths:string[]; updated_at:string;
 }
 export function shoppingStage(order:ShoppingOrder|null,status:MatchStatus) {

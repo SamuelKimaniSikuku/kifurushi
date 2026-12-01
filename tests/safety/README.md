@@ -202,7 +202,8 @@ UI and mapping regressions are covered by `node --test tests/*.test.cjs`.
 
 ## Online shopping deliveries
 
-Apply `20261201175948_online_shopping_deliveries.sql`, then deploy
+Apply `20261201175948_online_shopping_deliveries.sql` and
+`20261201182454_shopping_order_product_context.sql`, then deploy
 `new-listing-alerts` (including `_shared/shopping.ts`) with its existing
 hook-secret authentication and `verify_jwt=false`, then publish the frontend.
 Existing listings default to ordinary parcels and travellers are not opted in
