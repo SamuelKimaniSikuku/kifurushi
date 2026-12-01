@@ -77,6 +77,7 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  const panel=page.locator('#details-panel-'+mid);
  await panel.getByText('Clothing',{exact:true}).waitFor();
  await page.getByRole('tab',{name:'Messages',exact:true}).click();
+ await page.locator('section[aria-label="Booking summary"]').getByText('More options',{exact:true}).click();
  const wa=page.getByRole('link',{name:'WhatsApp',exact:true});await wa.waitFor();
  await page.screenshot({path:'/private/tmp/kifurushi-booking-card-mobile.png',fullPage:true});
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -107,7 +108,7 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  assert.equal(await page.getByRole('button',{name:'Accept this price',exact:true}).count(),0);
  // A received counteroffer exposes the agreement actions.
  offers=[{...offers[0],id:'counteroffer',proposer_id:other,amount:32},...offers.map(o=>({...o,status:'superseded'}))];
- await page.reload();await page.getByRole('button',{name:'Booking details',exact:true}).click();await page.getByRole('button',{name:'Accept this price',exact:true}).waitFor();
+ await page.reload();await page.locator('section[aria-label="Booking summary"]').getByText('More options',{exact:true}).click();await page.getByRole('button',{name:'Booking details',exact:true}).click();await page.getByRole('button',{name:'Accept this price',exact:true}).waitFor();
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.screenshot({path:'/private/tmp/kifurushi-offer-mobile.png',fullPage:true});
  await page.setViewportSize({width:320,height:568});
@@ -152,7 +153,7 @@ const base=process.env.KIFURUSHI_TEST_BASE || 'http://127.0.0.1:3119';
  // Accepting ends the booking step. Extra details can be omitted entirely.
  missing=false;held=false;outcome=null;status='accepted';role='traveler';offers=[];await page.goto(base+target);await page.reload();
  await page.getByText('Parcel accepted',{exact:true}).waitFor();assert.equal(await page.getByRole('dialog',{name:'Booking summary',exact:true}).isVisible(),false);
- await page.getByRole('button',{name:'Add details (optional)',exact:true}).click();
+ await page.locator('section[aria-label="Booking summary"]').getByText('More options',{exact:true}).click();await page.getByRole('button',{name:'Add details (optional)',exact:true}).click();
  const simple=page.getByRole('dialog',{name:'Booking summary',exact:true});await simple.waitFor();
  assert(!await simple.getByLabel('Collection date (optional)',{exact:true}).isVisible());
  await page.setViewportSize({width:320,height:700});await simple.screenshot({path:'/private/tmp/kifurushi-simple-booking-mobile.png'});assert(await simple.evaluate(el=>el.scrollWidth<=el.clientWidth));

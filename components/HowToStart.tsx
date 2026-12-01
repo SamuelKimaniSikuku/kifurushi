@@ -1,4 +1,5 @@
 "use client";
+import { helpCopy } from '@/lib/locales/help';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Package, Plane } from 'lucide-react';
@@ -21,6 +22,7 @@ export default function HowToStart() {
     {steps.map(([title,body],i)=><li key={title} className="border-t-2 border-line pt-4"><span aria-hidden className="text-sm font-semibold text-clay">{i+1}</span><h3 className="mt-2 text-lg font-semibold text-forest">{title}</h3><p className="mt-2 text-base leading-relaxed text-muted">{body}</p></li>)}
    </ol>
    <p className="mt-6 text-sm text-muted">{s.direct}</p>
+   <Link href={`/get-started?guide=${role==='sender'?'parcel':'trip'}`} className="mt-5 mr-5 inline-flex min-h-11 items-center font-semibold text-forest underline">{helpCopy[lang].title}</Link>
    <Link className="btn-accent mt-5" href={role==='sender'?'/post/parcel':'/post/trip'}>{role==='sender'?s.senderCta:s.travellerCta}</Link>
   </div>
  </section>;

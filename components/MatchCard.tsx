@@ -482,9 +482,13 @@ export default function MatchCard({
         refreshKey={messages[messages.length - 1]?.id ?? ""}
         action={nextDeliveryAction(match, myUserId, progress, reportHold)}
         actionHref={match.canReview && (done || match.receiptOutcome) && !reportHold ? `#review-${match.id}` : deliveryPath(match.id)}
+        onAccept={() => capacityToAccept != null ? setConfirmCapacity(true) : act(() => respondMatch(match.id, true), weightText.acceptError)}
+        acceptDisabled={busy || !requestAvailable || (exceedsAvailableSpace && capacityToAccept == null)}
         onHandoverReady={() => chooseView("details")}
         whatsappUrl={waNumber && !ended && !done ? deliveryWhatsappHref(waNumber, match.id, lang) : undefined}
         onChanged={() => { reloadMessages(); onChanged(); }} />
+      {actionError && <p role="alert" className="mx-4 my-2 text-sm text-danger">{actionError}</p>}
+      {confirmCapacity && capacityToAccept != null && <AcceptWithCapacity match={match} minimum={capacityToAccept} onClose={()=>setConfirmCapacity(false)} onAccepted={()=>{setConfirmCapacity(false);onChanged();}}/>}
       {chatVisible && <div role="tablist" aria-label={d.sections} className={`flex shrink-0 gap-5 border-b border-line ${conversation ? "px-4" : "mt-5"}`}>
         {(["messages", "details"] as const).map((tab) => <button
           key={tab} id={`${tab}-tab-${match.id}`} type="button" role="tab"
@@ -538,7 +542,7 @@ export default function MatchCard({
 
       {isTraveler && !ended && !done && <TripCapacity key={match.tripId} tripId={match.tripId} totalKg={match.tripSpaceKg} remainingKg={match.remainingKg} onChanged={onChanged} showBookings />}
 
-      {!match.receiptOutcome && !reportHold && (inspection || (!done && !ended && (match.status !== "accepted" || match.parcelWeightKg == null || actionError))) && <div className="space-y-3 rounded-xl bg-sand p-4">
+      {!match.receiptOutcome && !reportHold && (inspection || (!done && !ended && (match.status !== "accepted" || match.parcelWeightKg == null))) && <div className="space-y-3 rounded-xl bg-sand p-4">
       <h3 className="text-sm font-semibold text-forest">{d.nextStep}</h3>
       {inspection}
 
@@ -571,13 +575,6 @@ export default function MatchCard({
                 )}
                 <div className="flex flex-wrap gap-2">
                 <button
-                  className="btn-primary min-h-[44px]"
-                  disabled={busy || !requestAvailable || (exceedsAvailableSpace && capacityToAccept == null)}
-                  onClick={() => capacityToAccept != null ? setConfirmCapacity(true) : act(() => respondMatch(match.id, true), weightText.acceptError)}
-                >
-                  Accept request
-                </button>
-                <button
                   className="btn-ghost min-h-[44px]"
                   disabled={busy}
                   onClick={() =>
@@ -587,7 +584,6 @@ export default function MatchCard({
                   Decline
                 </button>
                 </div>
-                {confirmCapacity && capacityToAccept != null && <AcceptWithCapacity match={match} minimum={capacityToAccept} onClose={()=>setConfirmCapacity(false)} onAccepted={()=>{setConfirmCapacity(false);onChanged();}}/>}
                 {/* The chat below is open already — accepting is not the only
                     way to start talking, and people assume it is. */}
                 {requestAvailable && <p className="mt-2 text-xs text-muted">{t.browse.askFirst}</p>}
@@ -653,7 +649,6 @@ export default function MatchCard({
             ))}
 
 
-          {actionError && <p role="alert" className="field-error">{actionError}</p>}
         </div>
       )}
 
@@ -697,9 +692,6 @@ export default function MatchCard({
             >
               {t.browse.requestAgain}
             </button>
-          )}
-          {actionError && (
-            <p role="alert" className="field-error mt-2">{actionError}</p>
           )}
         </div>
       )}

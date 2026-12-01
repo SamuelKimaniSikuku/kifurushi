@@ -13,10 +13,15 @@ for (const ext of ['.ts', '.tsx']) require.extensions[ext] = (module, filename) 
   }});
   module._compile(outputText, filename);
 };
-let lang = 'en';
+let lang = 'en', lastOfferProps;
+const responses=[];
 const originalLoad = Module._load;
 Module._load = function(request, parent, isMain) {
-  if (request === '@/lib/db') return {};
+  if (request === '@/lib/db') return {respondMatch:async(...args)=>{responses.push(args);}};
+  if (request === '@/components/DeliveryOffer') {
+    const Actual=originalLoad.call(this,path.resolve(__dirname,'../components/DeliveryOffer.tsx'),parent,isMain).default;
+    return {__esModule:true,default:props=>{lastOfferProps=props;return React.createElement(Actual,props);}};
+  }
   if (request === '@/lib/i18n') return {
     useLang: () => ({ lang }),
     useT: () => require(`../lib/locales/${lang}.ts`)[lang],
@@ -41,14 +46,15 @@ function render(overrides = {}) {
     match: { ...base, ...overrides }, myUserId: 'traveler', onChanged: () => {}, defaultOpen: true,
   }));
 }
-function acceptButton(html) { return html.match(/<button[^>]*>Accept request<\/button>/)?.[0]; }
+const {helpCopy}=require('../lib/locales/help.ts');
+function acceptButton(html) { return html.match(new RegExp(`<button[^>]*>${helpCopy[lang].accept}</button>`))?.[0]; }
 test('booked request shows saved weight and explanation without false weight or waiting prompts', () => {
   lang = 'en';
   const html = render({ requestAvailability: 'booked_elsewhere' });
   assert.match(html, />4 kg</);
   assert.match(html, /Booked with another traveller/);
   assert.doesNotMatch(html, /Weight to agree|Agree the weight|waiting for you|Update parcel weight/);
-  assert.match(acceptButton(html), /disabled/);
+  assert.equal(acceptButton(html), undefined);
   assert.match(html, /Write a message/);
   assert.match(html, />Decline</);
 });
@@ -98,7 +104,7 @@ test('accepting unknown weight keeps a reminder in delivery details in every lan
 });
 test('unknown weight never unlocks another booking, a closed listing, or the requester’s own acceptance', () => {
   for (const requestAvailability of ['booked_elsewhere', 'unavailable', 'unknown']) {
-    assert.match(acceptButton(render({ parcelWeightKg: null, requestAvailability })), /disabled/);
+    assert.equal(acceptButton(render({ parcelWeightKg: null, requestAvailability })), undefined);
   }
   assert.equal(acceptButton(render({ parcelWeightKg: null, requesterId: 'traveler' })), undefined);
 });
@@ -107,14 +113,14 @@ test('missing availability prompts refresh instead of claiming unknown weight', 
   const html = render({ requestAvailability: 'unknown', parcelWeightKg: null });
   assert.match(html, /Could not check availability/);
   assert.doesNotMatch(html, /Weight to agree/);
-  assert.match(acceptButton(html), /disabled/);
+  assert.equal(acceptButton(html), undefined);
 });
 test('closed request displays unavailable and hides irrelevant weight-edit link for sender', () => {
   lang = 'en';
   const html = render({ requestAvailability: 'unavailable', role: 'sender', requesterId: 'other' });
   assert.match(html, /Request no longer available/);
   assert.doesNotMatch(html, /Update parcel weight/);
-  assert.match(acceptButton(html), /disabled/);
+  assert.equal(acceptButton(html), undefined);
 });
 test('all supported languages explain the hidden-listing case', () => {
   for (lang of ['en', 'fr', 'sw']) {
@@ -122,18 +128,20 @@ test('all supported languages explain the hidden-listing case', () => {
     assert.ok(html.includes(requestWeightCopy[lang].bookedElsewhere));
     assert.ok(html.includes(requestWeightCopy[lang].bookedElsewhereHelp));
     assert.ok(!html.includes(requestWeightCopy[lang].pending));
-    assert.match(acceptButton(html), /disabled/);
+    assert.equal(acceptButton(html), undefined);
   }
   lang = 'en';
 });
 
-test('inbox opens messages first and keeps delivery actions in the hidden details panel', () => {
+test('inbox keeps messages open with one accept action above the conversation', () => {
   const html = renderToStaticMarkup(React.createElement(MatchCard, {
     match: base, myUserId: 'traveler', onChanged: () => {}, conversation: true,
   }));
   assert.match(html, /id="messages-panel-pending"[^>]*role="tabpanel"[^>]*class="conversation-messages/);
   assert.match(html, /id="details-panel-pending"[^>]*hidden=""/);
-  assert.ok(html.indexOf('Write a message') < html.indexOf('Accept request'));
+  assert.ok(html.indexOf('Accept request') < html.indexOf('id="messages-panel-pending"'));
+  assert.equal((html.match(/>Accept request<\/button>/g)||[]).length, 1);
+  assert.match(html, /More options/);
   assert.match(html, /Delivery details/);
 });
 test('cancelled conversations retain history without allowing a new message', () => {
@@ -143,4 +151,13 @@ test('cancelled conversations retain history without allowing a new message', ()
   assert.match(html, /This request is closed/);
   assert.doesNotMatch(html, /Write a message/);
   assert.doesNotMatch(html, />Accept request</);
+});
+
+test('the main accept action uses the existing booking response and waits for explicit extra-capacity confirmation',async()=>{
+ lang='en'; responses.length=0; render();
+ assert.equal(lastOfferProps.action,'respond');assert.equal(lastOfferProps.acceptDisabled,false);
+ await lastOfferProps.onAccept();assert.deepEqual(responses,[['pending',true]]);
+ responses.length=0; render({parcelWeightKg:12});
+ assert.equal(lastOfferProps.acceptDisabled,false);await lastOfferProps.onAccept();
+ assert.equal(responses.length,0,'extra space must be confirmed before accepting');
 });

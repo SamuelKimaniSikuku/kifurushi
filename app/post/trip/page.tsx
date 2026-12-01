@@ -1,4 +1,5 @@
 "use client";
+import { helpCopy } from '@/lib/locales/help';
 
 import { readPostRoute, safeReturnPath } from "@/lib/routes";
 
@@ -320,7 +321,10 @@ function PostTripForm() {
               onChange={(e) => set("spaceKg")(e.target.value)}
               onBlur={touch("spaceKg")}
               {...err("spaceKg")}
+              placeholder="5"
+              aria-describedby={errors.spaceKg ? "spaceKg-error spaceKg-hint" : "spaceKg-hint"}
             />
+            <p id="spaceKg-hint" className="mt-1 text-xs text-muted">{helpCopy[lang].spaceExample}</p>
             {errors.spaceKg && (
               <p id="spaceKg-error" className="field-error">{errors.spaceKg}</p>
             )}
@@ -339,11 +343,14 @@ function PostTripForm() {
               onChange={(e) => set("pricePerKg")(e.target.value)}
               onBlur={touch("pricePerKg")}
               {...err("pricePerKg")}
+              placeholder="10"
+              aria-describedby={errors.pricePerKg ? "pricePerKg-error pricePerKg-hint" : "pricePerKg-hint"}
             />
             {errors.pricePerKg && (
               <p id="pricePerKg-error" className="field-error">{errors.pricePerKg}</p>
             )}
             <p id="pricePerKg-hint" className="mt-1 text-xs text-muted">
+              {helpCopy[lang].priceExample}<br/>
               <a href={`/compare-delivery-costs?${new URLSearchParams({ from: form.fromCountry, to: form.toCountry })}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-forest underline underline-offset-4">{deliveryCostCopy[lang].averageLink}</a>
             </p>
           </div>
