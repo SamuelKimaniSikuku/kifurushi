@@ -7,7 +7,7 @@ require.extensions['.ts'] = (module, filename) => {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true,
   }}).outputText, filename);
 };
-const { filterUpcomingTrips } = require('../lib/tripDiscovery.ts');
+const { filterUpcomingTrips, laterDepartures } = require('../lib/tripDiscovery.ts');
 const { enExperience, frExperience, swExperience } = require('../lib/locales/experience.ts');
 const filters = { from: 'FR', to: 'KE', date: '', month: '2026-12', sort: 'date' };
 const trip = (id, departDate, other = {}) => ({ id, departDate, fromCountry: 'FR', toCountry: 'KE', remainingKg: 5, pricePerKg: 10, ...other });
@@ -44,4 +44,21 @@ test('all supported languages include month controls and empty-state recovery', 
   for (const copy of [enExperience, frExperience, swExperience]) {
     for (const key of ['travelDates', 'anyDate', 'wholeMonth', 'byDate', 'chooseMonth', 'showAnyDate']) assert.ok(copy[key]);
   }
+});
+
+test('online purchases require opt-in and an open receiving deadline, without hiding full trips', () => {
+  const rows = [
+    trip('regular', '2026-12-10'),
+    trip('opted-out', '2026-12-10', { acceptsShopping: false, shoppingReceiveBy: '2026-12-09' }),
+    trip('missing-deadline', '2026-12-10', { acceptsShopping: true }),
+    trip('expired', '2026-12-10', { acceptsShopping: true, shoppingReceiveBy: '2026-11-30' }),
+    trip('deadline-today', '2026-12-10', { acceptsShopping: true, shoppingReceiveBy: '2026-12-01', pricePerKg: 8 }),
+    trip('full', '2026-12-11', { acceptsShopping: true, shoppingReceiveBy: '2026-12-09', remainingKg: 0 }),
+    trip('wrong-route', '2026-12-12', { acceptsShopping: true, shoppingReceiveBy: '2026-12-09', toCountry: 'TG' }),
+    trip('next-month', '2027-01-02', { acceptsShopping: true, shoppingReceiveBy: '2027-01-01' }),
+  ];
+  const selected = { ...filters, shoppingOnly: true, sort: 'price' };
+  assert.deepEqual(ids(filterUpcomingTrips(rows, selected, '2026-12-01')), ['deadline-today', 'full']);
+  assert.equal(filterUpcomingTrips(rows, { ...selected, shoppingOnly: false }, '2026-12-01').length, 6);
+  assert.deepEqual(ids(laterDepartures(rows, 'FR', 'KE', '2026-12-10', '2026-12-01', true)), ['full', 'next-month']);
 });

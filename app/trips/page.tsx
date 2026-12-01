@@ -35,7 +35,7 @@ function TripsContent() {
   const [quickTrip, setQuickTrip] = useState<Trip | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const browse = useBrowseFilters("/trips");
-  const { from, to, date, month, sort } = browse.filters;
+  const { from, to, date, month, sort, shoppingOnly } = browse.filters;
   const x = t.experience;
   const [loadError, setLoadError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -59,10 +59,10 @@ function TripsContent() {
   }, [reload]);
 
   const filtered = useMemo(() =>
-    filterUpcomingTrips(trips, { from, to, date, month, sort }),
-    [trips, from, to, date, month, sort]
+    filterUpcomingTrips(trips, { from, to, date, month, sort, shoppingOnly }),
+    [trips, from, to, date, month, sort, shoppingOnly]
   );
-  const later = useMemo(() => laterDepartures(trips, from, to, date), [trips, from, to, date]);
+  const later = useMemo(() => laterDepartures(trips, from, to, date, undefined, shoppingOnly), [trips, from, to, date, shoppingOnly]);
 
   async function handleRequest(trip: Trip) {
     try {
