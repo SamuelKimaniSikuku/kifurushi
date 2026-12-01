@@ -36,6 +36,10 @@ export const enExperience = {
   travelOn: "I fly on (optional)",
   dateNote: "Filters use the flight date. Confirm arrival and handover times together.",
   clear: "Clear filters",
+  parcelType: "Parcel type",
+  allParcelTypes: "All",
+  parcelsToSend: "Parcels to send",
+  onlinePurchases: "Online purchases",
   loading: "Loading listings…",
   loadError: "We couldn't load the listings",
   loadErrorBody: "Please try again. Your route filters are still here.",
@@ -75,6 +79,7 @@ export const enExperience = {
 };
 
 export const frExperience: typeof enExperience = {
+  parcelType: "Type de colis", allParcelTypes: "Tous", parcelsToSend: "Colis à envoyer", onlinePurchases: "Achats en ligne",
   eyebrow: "Un peu de place. Un lien avec le pays.",
   headline: "Votre voyage peut",
   highlight: "rapprocher davantage.",
@@ -105,6 +110,7 @@ export const frExperience: typeof enExperience = {
 };
 
 export const swExperience: typeof enExperience = {
+  parcelType: "Aina ya kifurushi", allParcelTypes: "Vyote", parcelsToSend: "Vifurushi vya kutuma", onlinePurchases: "Ununuzi wa mtandaoni",
   eyebrow: "Nafasi kidogo. Uhusiano na nyumbani.", headline: "Safari yako inaweza", highlight: "kubeba zaidi.",
   intro: "Pata mapato kwa nafasi ya ziada kwenye mzigo wako, au tafuta msafiri wa kubeba kifurushi kati ya Afrika na ughaibuni.", photoAlt: "Kifurushi kikipakiwa kwa uangalifu kwenye sanduku la safari",
   travel: "Ninasafiri", send: "Ninatuma kifurushi", chooseRole: "Ungependa kufanya nini?",
