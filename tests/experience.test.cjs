@@ -104,3 +104,13 @@ test('traveller month parameter cannot override parcel travel-date filtering', (
   assert.equal(filters.date, '2026-12-02');
   assert.equal(browseHref('/parcels', { month: '2027-01', date: '2026-12-02' }), '/parcels?date=2026-12-02');
 });
+
+test('online-purchase traveller links preserve route, month and sort without changing parcel filters', () => {
+  const filters = { from: 'FR', to: 'KE', date: '', month: '2026-12', sort: 'price', shoppingOnly: true };
+  const href = browseHref('/trips', filters);
+  assert.deepEqual(readRouteFilters(new URL(href, 'https://www.kifurushiapp.com').searchParams), filters);
+  assert.equal(browseHref('/trips', { shoppingOnly: false }), '/trips');
+  assert.equal(browseHref('/parcels', { shoppingOnly: true }), '/parcels');
+  assert.equal(readRouteFilters(new URLSearchParams('shopping=1'), '/parcels').shoppingOnly, undefined);
+  assert.equal(readRouteFilters(new URLSearchParams('shopping=no')).shoppingOnly, undefined);
+});

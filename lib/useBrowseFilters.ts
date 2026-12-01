@@ -12,6 +12,6 @@ export function useBrowseFilters(path: "/trips" | "/parcels") {
   function update(values: Partial<RouteFilters>) {
     startTransition(() => router.replace(browseHref(path, { ...filters, ...values }), { scroll: false }));
   }
-  const clear = () => update({ from: "", to: "", date: "", month: "", sort: "date", parcelType: "all" });
+  const clear = () => update({ from: "", to: "", date: "", month: "", sort: "date", parcelType: "all", shoppingOnly: false });
   return { filters, update, clear, pending };
 }
