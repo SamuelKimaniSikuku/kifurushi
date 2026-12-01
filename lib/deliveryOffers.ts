@@ -25,3 +25,11 @@ export function validBookingDates(collection: string, delivery: string, today: s
  const valid = (value: string) => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value && value >= today);
  return valid(collection) && valid(delivery) && (!collection || !delivery || collection <= delivery);
 }
+
+/** A quick choice changes only its own first line, preserving the member's arrangements. */
+export function chooseHandover(current: string, choice: string, choices: string[]): string {
+ const lines = current.split('\n');
+ if (choices.includes(lines[0])) lines.shift();
+ const rest = lines.join('\n').trim();
+ return [choice, rest].filter(Boolean).join('\n');
+}

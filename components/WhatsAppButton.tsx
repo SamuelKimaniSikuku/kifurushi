@@ -1,6 +1,7 @@
 "use client";
 
 import { useLang } from "@/lib/i18n";
+import { usePathname } from 'next/navigation';
 
 // Floating WhatsApp chat bubble — the support channel. Number in
 // international format without "+" or spaces, per wa.me requirements.
@@ -12,13 +13,16 @@ const GREETINGS: Record<string, string> = {
   sw: "Habari Kifurushi! Nina swali:",
 };
 
-export default function WhatsAppButton() {
+export default function WhatsAppButton({inline = false}: {inline?: boolean}) {
   const { lang } = useLang();
-  if (!WHATSAPP_NUMBER) return null;
+  const pathname = usePathname();
+  if (!WHATSAPP_NUMBER || (!inline && pathname === '/post/parcel')) return null;
 
   const href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
     GREETINGS[lang] ?? GREETINGS.en
   )}`;
+
+  if (inline) return <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-muted underline">{{en:'Need help posting? Contact us',fr:'Besoin d’aide pour publier ? Contactez-nous',sw:'Unahitaji msaada kuchapisha? Wasiliana nasi'}[lang]}</a>;
 
   return (
     <div className="fixed bottom-5 right-5 z-50">

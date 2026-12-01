@@ -3,7 +3,8 @@ import { BookOpen, FileText, HelpCircle, Luggage, Mail, Package, PackageOpen, Sh
 import { useLang } from "@/lib/i18n";
 import { ParcelCategory } from "@/lib/types";
 import { categoryNames, parcelContentsCopy } from "@/lib/locales/parcelContents";
-import { acceptsContents, packageTypes } from "@/lib/parcelContents";
+import { acceptsContents, packageTypes, suggestCategories } from "@/lib/parcelContents";
+import { journeyCopy } from '@/lib/locales/journey';
 
 const packageIcons = { envelope: Mail, bag: ShoppingBag, small_box: Package, large_box: PackageOpen, suitcase: Luggage, not_sure: HelpCircle };
 const examples = [
@@ -12,13 +13,14 @@ const examples = [
  { label: "exampleBooks", category: "books", packaging: "small_box", Icon: BookOpen },
 ] as const;
 
-export default function ParcelContentsFields({ categories, onCategories, description, onDescription, itemCount, packageType, onDetails, error, prefix = "", acceptedCategories }: {
+export default function ParcelContentsFields({ categories, onCategories, description, onDescription, itemCount, packageType, onDetails, error, prefix = "", acceptedCategories, compact = false }: {
  categories: ParcelCategory[]; onCategories: (cats: ParcelCategory[]) => void;
  description: string; onDescription: (v: string) => void; itemCount: string; packageType: string;
  onDetails: (key: "itemCount"|"packageType", value: string) => void; error?: string; prefix?: string;
- acceptedCategories?: ParcelCategory[];
+ acceptedCategories?: ParcelCategory[]; compact?: boolean;
 }) {
- const {lang} = useLang(); const s = parcelContentsCopy[lang]; const names = categoryNames[lang];
+ const {lang} = useLang(); const s = parcelContentsCopy[lang]; const names = categoryNames[lang]; const j = journeyCopy[lang];
+ const suggested = suggestCategories(description).filter(c => !categories.includes(c));
  const hint = categories.some(c => c === "certificates" || c === "documents") ? s.documentHint : categories.includes("food") ? s.foodHint : categories.includes("electronics") ? s.electronicsHint : categories.includes("cosmetics") ? s.liquidHint : s.hint;
  const canUseExample = !description.trim() && !categories.length && !itemCount && !packageType;
  const availableExamples = examples.filter(example => !acceptedCategories || acceptsContents(acceptedCategories, [example.category]));
@@ -34,8 +36,13 @@ export default function ParcelContentsFields({ categories, onCategories, descrip
   <div><label className="field-label" htmlFor={`${prefix}description`}>{s.contents}</label>
    <textarea id={`${prefix}description`} className="field min-h-[88px]" rows={2} maxLength={400} value={description} onChange={e => onDescription(e.target.value)} placeholder={hint} aria-describedby={`${prefix}contents-help`} />
    <p id={`${prefix}contents-help`} className="mt-2 text-sm text-muted">{s.nameHelp} {hint}</p>
+   {suggested.length > 0 && <div className="mt-3 rounded-xl bg-success-bg p-3 text-sm">
+    <p className="font-semibold text-forest">{j.suggested}: {suggested.map(c => names[c]).join(', ')}</p>
+    <p className="mt-1 text-muted">{j.suggestionHelp}</p>
+    <button type="button" className="mt-1 min-h-11 font-semibold text-forest underline" onClick={() => onCategories([...categories, ...suggested])}>{j.useSuggested}</button>
+   </div>}
   </div>
-  <fieldset id={`${prefix}packageType`} tabIndex={-1} className="rounded-xl focus-visible:ring-2 focus-visible:ring-leaf">
+  {compact ? <div><label className="field-label" htmlFor={`${prefix}packageType`}>{s.package}</label><select className="field" id={`${prefix}packageType`} value={packageType} onChange={event => onDetails('packageType', event.target.value)}><option value="">{s.choosePackage}</option>{packageTypes.map(type => <option key={type} value={type}>{s[type]}</option>)}</select></div> : <fieldset id={`${prefix}packageType`} tabIndex={-1} className="rounded-xl focus-visible:ring-2 focus-visible:ring-leaf">
    <legend className="field-label">{s.package}</legend><p className="mb-3 text-sm text-muted">{s.packageHelp}</p>
    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{packageTypes.map(p => {
     const Icon=packageIcons[p];
@@ -46,13 +53,13 @@ export default function ParcelContentsFields({ categories, onCategories, descrip
      </span>
     </label>;
    })}</div>
-  </fieldset>
+  </fieldset>}
   <fieldset id={`${prefix}cats`} tabIndex={-1} className="rounded-xl focus-visible:ring-2 focus-visible:ring-leaf" aria-describedby={error ? `${prefix}contents-error` : undefined}>
    <legend className="field-label">{s.categories}</legend><p className="mb-3 text-sm text-muted">{s.categoryHelp}</p>
    <div className="flex flex-wrap gap-2">{(Object.keys(names) as ParcelCategory[]).map(c => <button key={c} type="button" aria-pressed={categories.includes(c)} onClick={() => onCategories(categories.includes(c) ? categories.filter(x => x !== c) : [...categories,c])} className={`min-h-11 rounded-full border px-3 py-2 text-sm font-medium ${categories.includes(c) ? "border-forest bg-forest text-white" : "border-line-strong bg-white text-ink"}`}>{names[c]}</button>)}</div>
   </fieldset>
-  <div className="max-w-xs"><label className="field-label" htmlFor={`${prefix}itemCount`}>{s.count}</label><input className="field" id={`${prefix}itemCount`} type="number" min="1" max="10000" step="1" inputMode="numeric" value={itemCount} onChange={e => onDetails("itemCount",e.target.value)} /></div>
-  {description.trim() && chosenPackage && <div className="rounded-xl border border-line bg-sand/50 p-4" aria-label={s.preview}>
+  <details open={!compact || !!itemCount || !!error || undefined}><summary className={compact ? 'cursor-pointer text-sm font-medium text-forest' : 'hidden'}>{j.optional}</summary><div className="mt-2 max-w-xs"><label className="field-label" htmlFor={`${prefix}itemCount`}>{s.count}</label><input className="field" id={`${prefix}itemCount`} type="number" min="1" max="10000" step="1" inputMode="numeric" value={itemCount} onChange={e => onDetails("itemCount",e.target.value)} /></div></details>
+  {!compact && description.trim() && chosenPackage && <div className="rounded-xl border border-line bg-sand/50 p-4" aria-label={s.preview}>
    <p className="text-sm text-muted">{s.preview}</p><p className="mt-1 break-words font-semibold text-forest">{description}</p>
    <p className="mt-1 text-sm text-muted">{s[chosenPackage]}{Number.isInteger(Number(itemCount))&&Number(itemCount)>0 ? ` · ${s.items(Number(itemCount))}` : ''}</p>
   </div>}

@@ -5,13 +5,15 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeftRight, Package, Plane, Search } from "lucide-react";
 import CountrySelect from "./CountrySelect";
-import { useT } from "@/lib/i18n";
+import { useT, useLang } from "@/lib/i18n";
+import { journeyCopy } from "@/lib/locales/journey";
 import { browseHref, postHref } from "@/lib/routes";
 
 export default function RouteSearch() {
   const t = useT().experience;
+  const {lang} = useLang(), j = journeyCopy[lang];
   const router = useRouter();
-  const [role, setRole] = useState<"travel" | "send">("travel");
+  const [role, setRole] = useState<"travel" | "send">("send");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   return (
@@ -21,12 +23,12 @@ export default function RouteSearch() {
     }}>
       <fieldset className="grid grid-cols-2 gap-1 rounded-xl bg-sand p-1">
         <legend className="sr-only">{t.chooseRole}</legend>
-        {(["travel", "send"] as const).map((value) => {
+        {(["send", "travel"] as const).map((value) => {
           const Icon = value === "travel" ? Plane : Package;
           return <label key={value} className="cursor-pointer">
             <input type="radio" name="role" value={value} checked={role === value} onChange={() => setRole(value)} className="peer sr-only" />
             <span className="flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-muted peer-checked:bg-forest peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-clay peer-focus-visible:ring-offset-2">
-              <Icon size={17} aria-hidden />{value === "travel" ? t.travel : t.send}
+              <Icon size={17} aria-hidden />{value === "travel" ? j.carry : j.send}
             </span>
           </label>;
         })}
