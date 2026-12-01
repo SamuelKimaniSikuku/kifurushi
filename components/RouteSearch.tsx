@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeftRight, Package, Plane, Search } from "lucide-react";
 import CountrySelect from "./CountrySelect";
 import { useT, useLang } from "@/lib/i18n";
+import { shoppingGuideCopy } from "@/lib/locales/shoppingGuide";
 import { journeyCopy } from "@/lib/locales/journey";
 import { browseHref, postHref } from "@/lib/routes";
 
@@ -41,7 +42,7 @@ export default function RouteSearch() {
       <button className="btn-accent mt-4 min-h-12 w-full text-base" type="submit"><Search size={18} aria-hidden />{role === "travel" ? t.browseParcels : t.browseTrips}</button>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="text-muted">{t.browseNote}</span>
-        <Link className="font-semibold text-forest underline underline-offset-4" href={postHref(role === "travel" ? "trip" : "parcel", { from, to })}>{role === "travel" ? t.postTrip : t.postParcel}</Link>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><Link className="font-semibold text-forest underline underline-offset-4" href={postHref(role === "travel" ? "trip" : "parcel", { from, to })}>{role === "travel" ? t.postTrip : t.postParcel}</Link>{role === "send" && <Link href="#shop-online" className="inline-flex min-h-11 items-center gap-2 font-semibold text-forest"><span className="underline underline-offset-4">{shoppingGuideCopy[lang].shortLabel}</span><span className="rounded-full bg-success-bg px-2 py-1 text-xs">{shoppingGuideCopy[lang].newBadge}</span></Link>}</div>
       </div>
     </form>
   );

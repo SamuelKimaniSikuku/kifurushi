@@ -390,7 +390,7 @@ function PostParcelForm() {
         <div hidden={step !== 0} className="mt-5 max-w-sm">          <ParcelWeightField value={form.weightKg} onChange={set("weightKg")} kind={weightKind} onKind={setWeightKind} error={errors.weightKg} /></div>
         <div hidden={step !== 2}>
           <p className="mb-4 text-sm text-muted">{j.reviewHelp}</p>
-          {purchaseMode==='online_purchase'&&<div className="mb-4 rounded-xl bg-success-bg p-4 text-sm text-forest"><p className="font-semibold">{shop.online}</p><p className="mt-1 break-all">{productUrl}</p><p className="mt-2">{shop.wait}</p><p className="mt-2">{shop.budget}</p></div>}
+          {purchaseMode==='online_purchase'&&<div className="mb-4 rounded-xl bg-success-bg p-4 text-sm text-forest"><p className="font-semibold">{shop.purchase}</p><p className="mt-1 break-all">{productUrl}</p><p className="mt-2">{shop.wait}</p><p className="mt-2">{shop.budget}</p></div>}
           <div className="rounded-xl bg-sand p-4">
             <div className="flex items-start justify-between gap-3"><h3 className="break-words font-semibold text-forest">{form.description}</h3><button type="button" className="shrink-0 text-sm underline" onClick={() => setStep(0)}>{j.edit}</button></div>
             <p className="mt-2 text-sm text-muted">{cats.map(c => categoryNames[lang][c]).join(', ')}</p>

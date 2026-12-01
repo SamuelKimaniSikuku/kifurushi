@@ -1,0 +1,47 @@
+export const shoppingGuideCopy = {
+  en: {
+    newBadge: 'New',
+    shortLabel: 'Buy online',
+    headline: 'Shop online. A traveller brings it to you.',
+    intro: 'Want something from an online shop abroad?',
+    how: 'How it works',
+    steps: [
+      { title: 'Add the product link', body: 'Tell us what you want to buy and where you want to receive it.' },
+      { title: 'Agree with a traveller', body: 'Find someone who can receive and carry your order. Wait for them to accept and share their address.' },
+      { title: 'Buy from the shop', body: 'Send your order to that address. The traveller receives it and brings it when they travel.' },
+    ],
+    handover: 'Arrange the final handover together on Kifurushi.',
+    payment: 'Pay the shop for the product. Agree the carrying fee separately.',
+    cta: 'Add a product link',
+  },
+  fr: {
+    newBadge: 'Nouveau',
+    shortLabel: 'Acheter en ligne',
+    headline: 'Achetez en ligne. Un voyageur vous le rapporte.',
+    intro: 'Envie d’un produit d’une boutique en ligne à l’étranger ?',
+    how: 'Comment ça marche',
+    steps: [
+      { title: 'Ajoutez le lien du produit', body: 'Indiquez ce que vous voulez acheter et où vous souhaitez le recevoir.' },
+      { title: 'Mettez-vous d’accord avec un voyageur', body: 'Trouvez quelqu’un qui peut recevoir et transporter votre commande. Attendez son acceptation et son adresse.' },
+      { title: 'Achetez auprès de la boutique', body: 'Faites livrer la commande à cette adresse. Le voyageur la reçoit et vous la rapporte lors de son voyage.' },
+    ],
+    handover: 'Organisez ensemble la remise finale sur Kifurushi.',
+    payment: 'Payez le produit à la boutique. Convenez séparément du prix du transport.',
+    cta: 'Ajouter un lien de produit',
+  },
+  sw: {
+    newBadge: 'Mpya',
+    shortLabel: 'Nunua mtandaoni',
+    headline: 'Nunua mtandaoni. Msafiri akuletee.',
+    intro: 'Unataka bidhaa kutoka duka la mtandaoni la ng’ambo?',
+    how: 'Inavyofanya kazi',
+    steps: [
+      { title: 'Weka kiungo cha bidhaa', body: 'Tuambie unachotaka kununua na mahali unapotaka kukipokea.' },
+      { title: 'Kubaliana na msafiri', body: 'Tafuta mtu anayeweza kupokea na kubeba oda yako. Subiri akubali na akushirikishe anwani yake.' },
+      { title: 'Nunua dukani', body: 'Tuma oda kwenye anwani hiyo. Msafiri ataipokea na kukuletea anaposafiri.' },
+    ],
+    handover: 'Pangeni pamoja makabidhiano ya mwisho kwenye Kifurushi.',
+    payment: 'Lipa duka kwa bidhaa. Kubalianeni ada ya kubeba kando.',
+    cta: 'Weka kiungo cha bidhaa',
+  },
+};
