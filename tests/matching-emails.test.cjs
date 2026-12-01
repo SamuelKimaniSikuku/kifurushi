@@ -1,11 +1,12 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,f);
+const {acceptsOnlinePurchase}=require('../supabase/functions/_shared/shopping.ts');
 const {acceptsContents}=require('../supabase/functions/_shared/itemCategories.ts');
 function runWorker(slug, seed, body, secret='secret'){
  let handler;const sent=[];
  class Q{constructor(table){this.table=table;this.filters=[];}select(){return this;}eq(k,v){this.filters.push(r=>r[k]===v);return this;}neq(k,v){this.filters.push(r=>r[k]!==v);return this;}gte(k,v){this.filters.push(r=>r[k]>=v);return this;}lte(k,v){this.filters.push(r=>r[k]<=v);return this;}or(){return this;}order(){return this;}limit(){return this;}maybeSingle(){this.single=true;return this;}throwOnError(){return this;}then(resolve,reject){return Promise.resolve().then(()=>{const rows=(seed[this.table]??[]).filter(r=>this.filters.every(f=>f(r)));return {data:this.single?rows[0]??null:rows,error:null};}).then(resolve,reject);}}
  const admin={from:table=>new Q(table),auth:{admin:{getUserById:async id=>({data:{user:{email:id+'@example.invalid'}}})}}};
- const ctx={acceptsContents,Date,Response,Request,URL,console,Deno:{env:{get:()=> 'secret'},serve:fn=>handler=fn},createClient:()=>admin,sendTrackedEmail:async(_admin,input)=>{sent.push(input);return true;},escapeHtml:s=>s.replaceAll('<','&lt;').replaceAll('>','&gt;')};
+ const ctx={acceptsOnlinePurchase,acceptsContents,Date,Response,Request,URL,console,Deno:{env:{get:()=> 'secret'},serve:fn=>handler=fn},createClient:()=>admin,sendTrackedEmail:async(_admin,input)=>{sent.push(input);return true;},escapeHtml:s=>s.replaceAll('<','&lt;').replaceAll('>','&gt;')};
  const src=fs.readFileSync(`supabase/functions/${slug}/index.ts`,'utf8').replace(/^import .*\n/gm,'');
  vm.runInNewContext(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,ctx);
  return handler(new Request('https://example.invalid',{method:'POST',headers:{'x-hook-secret':secret},body:JSON.stringify(body)})).then(response=>({sent,response}));
@@ -51,6 +52,15 @@ test('certificate alerts respect strict restrictions and broader document trips 
   for(const categories of [['certificates','clothing'],['documents'],['other'],[]]){
    const {sent}=await runWorker('new-listing-alerts',{trips:[{...trip,categories:['certificates']}],parcels:[{...parcel,categories}],profiles:[]},{kind,id:kind+'-id'});
    assert.equal(sent.length,0);
+  }
+ }
+});
+
+test('online purchase alerts only go to opted-in trips before the receiving deadline',async()=>{
+ for(const kind of ['trip','parcel']){
+  for(const [changes,count] of [[{},0],[{accepts_shopping:true,shopping_receive_by:'2000-01-01'},0],[{accepts_shopping:true,shopping_receive_by:'2098-12-30'},1]]){
+   const {sent}=await runWorker('new-listing-alerts',{trips:[{...trip,...changes}],parcels:[{...parcel,purchase_mode:'online_purchase'}],profiles:[]},{kind,id:kind+'-id'});
+   assert.equal(sent.length,count);
   }
  }
 });

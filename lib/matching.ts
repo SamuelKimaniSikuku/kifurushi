@@ -1,4 +1,5 @@
 import type { Trip, ParcelRequest } from './types';
+import { acceptsShopping } from './shopping';
 import { acceptsContents } from './parcelContents';
 import type { MatchDetail } from './db';
 export const listingHref = (kind: 'trip'|'parcel', id: string) => `/dashboard/listings?kind=${kind}&id=${encodeURIComponent(id)}`;
@@ -13,11 +14,11 @@ export function estimatedCarryingFee(parcel: ParcelRequest, trip: Trip): number 
  return Number.isFinite(total) ? Math.round((total + Number.EPSILON) * 100) / 100 : null;
 }
 export function fittingTrips(parcel: ParcelRequest, trips: Trip[], today: string, later = false): Trip[] {
- return trips.filter(t => t.travelerId !== parcel.senderId && t.fromCountry === parcel.fromCountry && t.toCountry === parcel.toCountry && t.departDate >= today && (later ? t.departDate > parcel.neededBy : t.departDate <= parcel.neededBy) && acceptsContents(t.categoriesAccepted, parcel.categories))
+ return trips.filter(t => t.travelerId !== parcel.senderId && t.fromCountry === parcel.fromCountry && t.toCountry === parcel.toCountry && t.departDate >= today && (later ? t.departDate > parcel.neededBy : t.departDate <= parcel.neededBy) && acceptsShopping(t,parcel,today) && acceptsContents(t.categoriesAccepted, parcel.categories))
  .sort((a,b) => Number(b.remainingKg > 0 && b.remainingKg >= (parcel.weightKg ?? 0)) - Number(a.remainingKg > 0 && a.remainingKg >= (parcel.weightKg ?? 0)) || Number(sameCities(parcel,b))-Number(sameCities(parcel,a)) || Number(b.travelerVerified)-Number(a.travelerVerified) || a.departDate.localeCompare(b.departDate) || a.pricePerKg-b.pricePerKg);
 }
 export function fittingParcels(trip: Trip, parcels: ParcelRequest[], today: string): ParcelRequest[] {
- return parcels.filter(p => p.senderId !== trip.travelerId && trip.departDate >= today && p.fromCountry === trip.fromCountry && p.toCountry === trip.toCountry && p.neededBy >= trip.departDate && acceptsContents(trip.categoriesAccepted, p.categories)).sort((a,b)=>a.neededBy.localeCompare(b.neededBy));
+ return parcels.filter(p => p.senderId !== trip.travelerId && trip.departDate >= today && p.fromCountry === trip.fromCountry && p.toCountry === trip.toCountry && p.neededBy >= trip.departDate && acceptsShopping(trip,p,today) && acceptsContents(trip.categoriesAccepted, p.categories)).sort((a,b)=>a.neededBy.localeCompare(b.neededBy));
 }
 export function nextSteps(matches: MatchDetail[], uid: string) {
  return matches.flatMap(m => {

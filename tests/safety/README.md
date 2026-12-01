@@ -199,3 +199,43 @@ and run `tests/safety/match-listing-context.test.sql`. It reproduces two request
 for one parcel, checks visibility for both parties, denies unrelated/anonymous
 access and confirms that unknown weight is allowed while duplicate acceptance remains blocked.
 UI and mapping regressions are covered by `node --test tests/*.test.cjs`.
+
+## Online shopping deliveries
+
+Apply `20261201175948_online_shopping_deliveries.sql`, then deploy
+`new-listing-alerts` (including `_shared/shopping.ts`) with its existing
+hook-secret authentication and `verify_jwt=false`, then publish the frontend.
+Existing listings default to ordinary parcels and travellers are not opted in
+automatically. No new secrets or payment provider are required.
+
+An online purchase is a parcel with a product-page URL and item quantity.
+Travellers opt in and set a receiving deadline before their flight. Discovery,
+notifications, requests and acceptance check eligibility. The accepted booking
+gets a participant-only order record: the traveller shares an address, the buyer
+records an expected arrival and optional tracking, and the traveller records
+actual packed weight, a private photo and contents confirmation on arrival.
+The buyer pays the shop directly; the carrying fee is separate.
+
+Receipt from the shop does not advance the match or change its reserved estimate.
+Different actual weight is displayed for the participants to agree any fee or
+space adjustment. Existing identity, handover, reports and final receipt checks
+remain. Addresses and tracking never appear in public listings or notification
+message bodies. Cancellation removes participant access to the private order.
+
+Run against a fresh disposable local database:
+
+```sh
+psql -v ON_ERROR_STOP=1 -d kifurushi_shopping_test \
+  -f tests/safety/shopping-bootstrap.sql \
+  -f tests/safety/shopping.test.sql \
+  -f tests/safety/accept-capacity.test.sql \
+  -f tests/safety/parcel-contents.test.sql \
+  -f tests/safety/delivery-engagement.test.sql
+node --test tests/*.test.cjs
+npm run build
+```
+
+The SQL checks cover participant roles, anonymous and outsider denial, deadline
+validation, private evidence, immutability, retry deduplication and receipt
+remaining separate from final delivery. All fixtures roll back. Browser review
+uses local mocked order records, never real customer purchases or messages.

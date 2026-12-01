@@ -1,4 +1,7 @@
 "use client";
+import { ShoppingParcelFields } from '@/components/ShoppingFields';
+import { shoppingParcelSchema, type PurchaseMode } from '@/lib/shopping';
+import { shoppingCopy } from '@/lib/locales/shopping';
 import { helpCopy } from '@/lib/locales/help';
 
 import { readPostRoute, safeReturnPath } from "@/lib/routes";
@@ -35,7 +38,7 @@ import { deliveryCostCopy } from "@/lib/locales/deliveryCosts";
 
 
 
-const PARCEL_FIELDS = ["description", "cats", "packageType", "itemCount", "weightKg"];
+const PARCEL_FIELDS = ['productUrl',"description", "cats", "packageType", "itemCount", "weightKg"];
 const ROUTE_FIELDS = ["fromCountry", "fromCity", "toCountry", "toCity", "neededBy", "budgetUsd"];
 const FIELD_ORDER = [...PARCEL_FIELDS, ...ROUTE_FIELDS];
 
@@ -56,6 +59,9 @@ function PostParcelForm() {
   const { lang } = useLang();
   const s = safetyCopy[lang];
   const j = journeyCopy[lang];
+  const shop = shoppingCopy[lang];
+  const [purchaseMode,setPurchaseMode]=useState<PurchaseMode>('parcel');
+  const [productUrl,setProductUrl]=useState('');
   const [step, setStep] = useState(0);
   const [draftUserId, setDraftUserId] = useState<string>();
   const [pendingDraft, setPendingDraft] = useState<ParcelDraft | null>(null);
@@ -113,6 +119,7 @@ function PostParcelForm() {
       if (!p) throw new Error("Parcel unavailable");
       setForm({ fromCountry: p.fromCountry, fromCity: p.fromCity, toCountry: p.toCountry, toCity: p.toCity,
         neededBy: p.neededBy, weightKg: p.weightKg == null ? "" : String(p.weightKg), description: p.description, budgetUsd: String(p.budgetUsd) });
+      setPurchaseMode(p.purchaseMode ?? 'parcel'); setProductUrl(p.productUrl ?? '');
       setCats(p.categories);
       setDetails({ itemCount: p.itemCount == null ? "" : String(p.itemCount), packageType: p.packageType ?? "" });
       setWeightKind(p.weightKind ?? "estimated");
@@ -127,7 +134,9 @@ function PostParcelForm() {
     if (editId) { setPendingDraft(null); setDraftUserId(undefined); return; }
     posted.current = false;
     setForm({ ...emptyParcelForm(), ...readPostRoute(new URLSearchParams(query)) });
-    setDetails({ itemCount: '', packageType: '' }); setCats([]); setStep(0);
+    const shopping = new URLSearchParams(query).get('mode') === 'shopping';
+    setPurchaseMode(shopping ? 'online_purchase' : 'parcel'); setProductUrl('');
+    setDetails({ itemCount: shopping ? '1' : '', packageType: shopping ? 'not_sure' : '' }); setCats([]); setStep(0);
     setDeclaration(emptyDeclaration()); setWeightKind('estimated'); setErrors({}); setTouched({});
     try {
       const draft = readParcelDraft(localStorage.getItem(parcelDraftKey(userId)));
@@ -140,14 +149,15 @@ function PostParcelForm() {
 
   useEffect(() => {
     if (!userId || editId || draftUserId !== `${userId}:${query}` || pendingDraft || posted.current) return;
-    const draft: ParcelDraft = { version: 1, savedAt: Date.now(), form, details, categories: cats, weightKind, step };
+    const draft: ParcelDraft = { version: 1, savedAt: Date.now(), shopping:{purchaseMode,productUrl}, form, details, categories: cats, weightKind, step };
     if (!hasParcelDraft(draft)) return;
     try { localStorage.setItem(parcelDraftKey(userId), JSON.stringify(draft)); setDraftState('saved'); }
     catch { setDraftState('failed'); }
-  }, [userId, editId, query, draftUserId, pendingDraft, form, details, cats, weightKind, step]);
+  }, [userId, editId, query, draftUserId, pendingDraft, form, details, cats, weightKind, step, purchaseMode, productUrl]);
 
   function resumeDraft() {
     if (!pendingDraft) return;
+    setPurchaseMode(pendingDraft.shopping.purchaseMode); setProductUrl(pendingDraft.shopping.productUrl);
     setForm(pendingDraft.form); setDetails(pendingDraft.details); setCats(pendingDraft.categories);
     setWeightKind(pendingDraft.weightKind); setStep(pendingDraft.step);
     setDeclaration(briefDeclaration(pendingDraft.form.description, emptyDeclaration()));
@@ -169,6 +179,7 @@ function PostParcelForm() {
     const keys = step === 0 ? PARCEL_FIELDS : ROUTE_FIELDS;
     const errs: FieldErrors = Object.fromEntries(Object.entries(all).filter(([key]) => keys.includes(key)));
     if (step === 0) {
+      if(!shoppingParcelSchema.safeParse({purchaseMode,productUrl:purchaseMode==='parcel'?'':productUrl}).success || (purchaseMode==='online_purchase' && !details.itemCount.trim())) errs.productUrl=shop.invalidLink;
       if (!cats.length) errs.cats = pc.choose;
       const checked = parcelDetailsSchema.safeParse({ ...details, weightKind: form.weightKg ? weightKind : null });
       if (!checked.success) for (const issue of checked.error.issues) errs[String(issue.path[0])] = pc.detailsError;
@@ -189,6 +200,7 @@ function PostParcelForm() {
       revealErrors(errs);
       return;
     }
+    if(!shoppingParcelSchema.safeParse({purchaseMode,productUrl:purchaseMode==='parcel'?'':productUrl}).success || (purchaseMode==='online_purchase' && !details.itemCount.trim())) {revealErrors({productUrl:shop.invalidLink});return;}
     const parsedDetails = parcelDetailsSchema.safeParse({ ...details, weightKind: parsed.data.weightKg == null ? null : weightKind });
     if (!cats.length || !parsedDetails.success) {
       const errs: FieldErrors = !cats.length ? { cats: pc.choose } : { packageType: pc.detailsError };
@@ -208,9 +220,9 @@ function PostParcelForm() {
         return;
       }
       if (editId) {
-        await updateParcel(editId, { ...parsed.data, categories: cats, ...parsedDetails.data, declaration });
+        await updateParcel(editId, { ...parsed.data, categories: cats, ...parsedDetails.data, purchaseMode, productUrl:purchaseMode==='parcel'?'':productUrl.trim(), declaration });
       } else {
-        const postedId = await addParcel({ ...parsed.data, categories: cats, ...parsedDetails.data, declaration });
+        const postedId = await addParcel({ ...parsed.data, categories: cats, ...parsedDetails.data, purchaseMode, productUrl:purchaseMode==='parcel'?'':productUrl.trim(), declaration });
         posted.current = true;
         try { localStorage.removeItem(parcelDraftKey(session.userId)); } catch { /* Posting succeeded even when browser storage is unavailable. */ }
         router.push(`/dashboard/listings?kind=parcel&id=${postedId}&posted=1`);
@@ -273,6 +285,7 @@ function PostParcelForm() {
         </ol>
         <h2 id="parcel-step-title" tabIndex={-1} className="mb-5 text-xl font-bold text-forest">{j.steps[step]}</h2>
         <div hidden={step !== 1}>
+        {purchaseMode==='online_purchase' && <p className="mb-4 rounded-xl bg-sand p-3 text-sm text-forest">{shop.routeHint}</p>}
         {/* Location */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -364,18 +377,20 @@ function PostParcelForm() {
             {errors.budgetUsd && (
               <p id="budgetUsd-error" className="field-error">{errors.budgetUsd}</p>
             )}
-            <p id="budgetUsd-hint" className="mt-1 text-xs text-muted">{helpCopy[lang].budgetExample}</p>
+            <p id="budgetUsd-hint" className="mt-1 text-xs text-muted">{purchaseMode === 'online_purchase' ? shop.budget : helpCopy[lang].budgetExample}</p>
             <a href="/compare-delivery-costs" target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-11 items-center text-xs font-semibold text-forest underline underline-offset-4">{deliveryCostCopy[lang].formLink}</a>
           </div>
         </div>
 
         </div>
         <div hidden={step !== 0}>
-          <ParcelContentsFields compact categories={cats} onCategories={v => { setCats(v); setErrors({}); setDeclaration(d => ({...d,attested:false})); }} description={form.description} onDescription={set("description")} itemCount={details.itemCount} packageType={details.packageType} onDetails={(key,value) => { setDetails(d => ({...d,[key]:value})); setErrors({}); setDeclaration(d => ({...d,attested:false})); }} error={errors.cats || errors.description || errors.packageType || errors.itemCount} />
+          <ShoppingParcelFields mode={purchaseMode} url={productUrl} onMode={v=>{setPurchaseMode(v);setErrors({});if(v==='online_purchase'){setDetails(d=>({...d,packageType:d.packageType||'not_sure',itemCount:d.itemCount||'1'}));}}} onUrl={v=>{setProductUrl(v);setErrors({});}} error={errors.productUrl}/>
+          <ParcelContentsFields compact itemCountRequired={purchaseMode === 'online_purchase'} categories={cats} onCategories={v => { setCats(v); setErrors({}); setDeclaration(d => ({...d,attested:false})); }} description={form.description} onDescription={set("description")} itemCount={details.itemCount} packageType={details.packageType} onDetails={(key,value) => { setDetails(d => ({...d,[key]:value})); setErrors({}); setDeclaration(d => ({...d,attested:false})); }} error={errors.cats || errors.description || errors.packageType || errors.itemCount} />
         </div>
         <div hidden={step !== 0} className="mt-5 max-w-sm">          <ParcelWeightField value={form.weightKg} onChange={set("weightKg")} kind={weightKind} onKind={setWeightKind} error={errors.weightKg} /></div>
         <div hidden={step !== 2}>
           <p className="mb-4 text-sm text-muted">{j.reviewHelp}</p>
+          {purchaseMode==='online_purchase'&&<div className="mb-4 rounded-xl bg-success-bg p-4 text-sm text-forest"><p className="font-semibold">{shop.online}</p><p className="mt-1 break-all">{productUrl}</p><p className="mt-2">{shop.wait}</p><p className="mt-2">{shop.budget}</p></div>}
           <div className="rounded-xl bg-sand p-4">
             <div className="flex items-start justify-between gap-3"><h3 className="break-words font-semibold text-forest">{form.description}</h3><button type="button" className="shrink-0 text-sm underline" onClick={() => setStep(0)}>{j.edit}</button></div>
             <p className="mt-2 text-sm text-muted">{cats.map(c => categoryNames[lang][c]).join(', ')}</p>

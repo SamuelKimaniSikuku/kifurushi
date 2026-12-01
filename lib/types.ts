@@ -42,6 +42,8 @@ export interface Trip {
   pricePerKg: number; // USD
   notes: string;
   categoriesAccepted: ParcelCategory[];
+  acceptsShopping?: boolean;
+  shoppingReceiveBy?: string | null;
   createdAt: string;
 }
 
@@ -62,6 +64,8 @@ export interface ParcelRequest {
   packageType?: "envelope" | "bag" | "small_box" | "large_box" | "suitcase" | "not_sure" | null;
   weightKind?: "measured" | "estimated" | null;
   description: string;
+  purchaseMode?: 'parcel' | 'online_purchase';
+  productUrl?: string | null;
   budgetUsd: number;
   createdAt: string;
 }

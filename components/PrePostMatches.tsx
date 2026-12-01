@@ -126,12 +126,12 @@ export function WaitingParcels({
   fromCountry,
   toCountry,
   departDate,
-  categories,
+  categories, acceptsShopping, shoppingReceiveBy,
 }: {
   fromCountry: string;
   toCountry: string;
   departDate: string;
-  categories?: ParcelCategory[];
+  categories?: ParcelCategory[]; acceptsShopping?:boolean;shoppingReceiveBy?:string;
 }) {
   const t = useT();
   const [parcels, setParcels] = useState<ParcelRequest[]>([]);
@@ -143,7 +143,7 @@ export function WaitingParcels({
     }
     let live = true;
     const timer = setTimeout(() => {
-      fetchWaitingParcels(fromCountry, toCountry, departDate, categories)
+      fetchWaitingParcels(fromCountry, toCountry, departDate, categories, {acceptsShopping:acceptsShopping??false,shoppingReceiveBy:shoppingReceiveBy??''})
         .then((r) => live && setParcels(r))
         .catch(() => live && setParcels([]));
     }, 400);
@@ -151,7 +151,7 @@ export function WaitingParcels({
       live = false;
       clearTimeout(timer);
     };
-  }, [fromCountry, toCountry, departDate, categories]);
+  }, [fromCountry, toCountry, departDate, categories, acceptsShopping, shoppingReceiveBy]);
 
   if (parcels.length === 0) return null;
 

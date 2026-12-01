@@ -1,4 +1,5 @@
 "use client";
+import { acceptsShopping } from '@/lib/shopping';
 import { acceptsContents } from "@/lib/parcelContents";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -80,7 +81,7 @@ function ParcelsContent() {
           tr.date >= today &&
           tr.date <= parcel.neededBy
       );
-      const sameRoute = routeTrips.find(tr=>acceptsContents(tr.categories,parcel.categories));
+      const sameRoute = routeTrips.find(tr=>acceptsShopping(tr,parcel,today)&&acceptsContents(tr.categories,parcel.categories));
       if (!sameRoute && routeTrips.length) {
         setMismatch({parcel,trips:routeTrips}); return;
       }
