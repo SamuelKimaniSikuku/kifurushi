@@ -1,4 +1,5 @@
 "use client";
+import { shoppingCopy } from '@/lib/locales/shopping';
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useLang } from '@/lib/i18n';
@@ -17,7 +18,7 @@ export default function ParcelOfferMismatch({parcel,trips,onClose}:{parcel:Parce
   <div className="flex items-start justify-between gap-3"><h2 id="offer-items-title" className="text-lg font-semibold text-forest">{s.title}</h2><button type="button" className="btn-ghost min-h-11" onClick={onClose}>{s.close}</button></div>
   <p className="mt-4 break-words font-semibold">{parcel.description}</p>
   <p className="mt-1 text-sm text-muted">{s.listedAs}: {parcel.categories.map(c=>names[c]).join(', ')}</p>
-  <p className="mt-3 text-sm">{s.reason}</p><p className="mt-2 text-sm text-muted">{s.help}</p>
+  <p className="mt-3 text-sm">{parcel.purchaseMode==='online_purchase'?shoppingCopy[lang].mismatch:s.reason}</p><p className="mt-2 text-sm text-muted">{s.help}</p>
   <ul className="mt-4 space-y-3">{trips.map(trip=><li key={trip.id} className="rounded-xl bg-sand p-3">
    <p className="font-medium text-forest">{label(trip.fromCountry)} → {label(trip.toCountry)} · {new Date(trip.date+'T12:00:00').toLocaleDateString(lang,{day:'numeric',month:'short',year:'numeric'})}</p>
    <p className="mt-1 text-sm text-muted">{s.accepts}: {trip.categories.map(c=>names[c]).join(', ')}</p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { shoppingCopy } from '@/lib/locales/shopping';
 import Link from "next/link";
 import { ArrowRight, BellRing, Calendar, Check, Pencil, Scale, Star } from "lucide-react";
 import { ParcelRequest } from "@/lib/types";
@@ -82,6 +83,7 @@ export default function ParcelCard({
       </div>
 
       <div className="flex flex-wrap gap-1.5">
+        {parcel.purchaseMode==='online_purchase' && <span className="chip bg-success-bg text-forest">{shoppingCopy[lang].purchase}</span>}
         {parcel.itemCount != null && <span className="chip">{pc.items(parcel.itemCount)}</span>}
         {parcel.packageType && <span className="chip">{pc[parcel.packageType]}</span>}
         {parcel.weightKind && parcel.weightKg != null && <span className="chip">{pc[parcel.weightKind]}</span>}

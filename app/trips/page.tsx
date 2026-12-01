@@ -1,4 +1,5 @@
 "use client";
+import { acceptsShopping } from '@/lib/shopping';
 import { acceptsContents } from "@/lib/parcelContents";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -76,7 +77,7 @@ function TripsContent() {
         (p) =>
           p.fromCountry === trip.fromCountry &&
           p.toCountry === trip.toCountry &&
-          p.date >= trip.departDate && acceptsContents(trip.categoriesAccepted, p.categories)
+          p.date >= trip.departDate && acceptsShopping(trip,p) && acceptsContents(trip.categoriesAccepted, p.categories)
       );
       if (!fits) {
         setQuickTrip(trip);

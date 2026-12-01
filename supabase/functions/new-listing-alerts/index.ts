@@ -1,3 +1,4 @@
+import { acceptsOnlinePurchase } from "../_shared/shopping.ts";
 import { acceptsContents } from "../_shared/itemCategories.ts";
 import {sendTrackedEmail, escapeHtml} from "../_shared/notifications.ts";
 // The moment a listing is posted, tell the people it fits — immediately, not
@@ -133,14 +134,14 @@ Deno.serve(async (req) => {
   if (body.kind === "parcel") {
     const { data: p } = await admin
       .from("parcels")
-      .select("id, status, safety_hold, categories, sender_id, from_country, from_city, to_country, to_city, needed_by, weight_kg, budget_usd, profile:profiles!parcels_sender_id_fkey(full_name)")
+      .select("id, status, safety_hold, purchase_mode, categories, sender_id, from_country, from_city, to_country, to_city, needed_by, weight_kg, budget_usd, profile:profiles!parcels_sender_id_fkey(full_name)")
       .eq("id", body.id)
       .maybeSingle().throwOnError();
     if (!p || p.status !== "open" || p.safety_hold || p.needed_by < today) return new Response("Unavailable", { status: 200 });
 
     const { data: trips } = await admin
       .from("trips")
-      .select("id, traveler_id, depart_date, categories")
+      .select("id, traveler_id, depart_date, categories, accepts_shopping, shopping_receive_by")
       .eq("status", "open")
       .eq("from_country", p.from_country)
       .eq("to_country", p.to_country)
@@ -154,7 +155,7 @@ Deno.serve(async (req) => {
     // One email per traveller, their soonest fitting trip named.
     const byTraveler = new Map<string, {id:string;date:string}>();
     for (const t of trips ?? []) {
-      if (acceptsContents(t.categories ?? [], p.categories ?? []) && !byTraveler.has(t.traveler_id)) byTraveler.set(t.traveler_id, {id:t.id,date:t.depart_date});
+      if (acceptsOnlinePurchase(t,p,today) && acceptsContents(t.categories ?? [], p.categories ?? []) && !byTraveler.has(t.traveler_id)) byTraveler.set(t.traveler_id, {id:t.id,date:t.depart_date});
     }
 
     const senderName =
@@ -186,14 +187,14 @@ Deno.serve(async (req) => {
   } else {
     const { data: t } = await admin
       .from("trips")
-      .select("id, status, categories, traveler_id, from_country, from_city, to_country, to_city, depart_date, remaining_kg, price_per_kg, profile:profiles!trips_traveler_id_fkey(full_name)")
+      .select("id, status, categories, accepts_shopping, shopping_receive_by, traveler_id, from_country, from_city, to_country, to_city, depart_date, remaining_kg, price_per_kg, profile:profiles!trips_traveler_id_fkey(full_name)")
       .eq("id", body.id)
       .maybeSingle().throwOnError();
     if (!t || t.status !== "open" || t.depart_date < today || !(Number(t.remaining_kg)>0)) return new Response("Unavailable", { status: 200 });
 
     const { data: parcels } = await admin
       .from("parcels")
-      .select("id, sender_id, categories")
+      .select("id, sender_id, categories, purchase_mode")
       .eq("status", "open").eq("safety_hold",false)
       .eq("from_country", t.from_country)
       .eq("to_country", t.to_country)
@@ -206,7 +207,7 @@ Deno.serve(async (req) => {
       (t.profile as { full_name?: string } | null)?.full_name ?? "A member";
     const seen = new Set<string>();
     for (const p of parcels ?? []) {
-      if (seen.has(p.sender_id) || !acceptsContents(t.categories ?? [], p.categories ?? [])) continue;
+      if (!acceptsOnlinePurchase(t,p,today) || seen.has(p.sender_id) || !acceptsContents(t.categories ?? [], p.categories ?? [])) continue;
       seen.add(p.sender_id);
       const r = await recipient(p.sender_id);
       if (!r.email) continue;

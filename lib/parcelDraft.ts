@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { purchaseModes } from './shopping';
 import { CATEGORY_LABELS, type ParcelCategory } from './types';
 
 export const parcelDraftKey = (userId: string) => `kifurushi.parcel-draft.v1.${userId}`;
@@ -7,6 +8,7 @@ const text = z.string().max(400);
 const schema = z.object({
  version: z.literal(1), savedAt: z.number(), step: z.number().int().min(0).max(2),
  form: z.object({ fromCountry: text, fromCity: text, toCountry: text, toCity: text, neededBy: text, weightKg: text, description: text, budgetUsd: text }),
+ shopping: z.object({purchaseMode:z.enum(purchaseModes),productUrl:z.string().max(2000)}).default({purchaseMode:'parcel',productUrl:''}),
  details: z.object({ itemCount: text, packageType: text }),
  categories: z.array(z.custom<ParcelCategory>(v => typeof v === 'string' && Object.hasOwn(CATEGORY_LABELS, v))).max(12),
  weightKind: z.enum(['measured', 'estimated']),

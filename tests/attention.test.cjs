@@ -103,7 +103,7 @@ test('a failed read is not reported as zero pending actions', async () => {
 test('skip safety queries when they are not needed, and all queries while signed out', async () => {
   tables.matches = [match('agreed', 'traveler', 'accepted')];
   assert.equal((await fetchAttention()).total, 1);
-  assert.deepEqual(calls.map(c => c.table), ['matches']);
+  assert.deepEqual(calls.map(c => c.table), ['matches', 'shopping_orders']);
   signedIn = false; calls = [];
   assert.deepEqual(await fetchAttention(), { total: 0, byTrip: {}, byParcel: {} });
   assert.equal(calls.length, 0);
@@ -156,3 +156,5 @@ test('missing context is distinguished from confirmed availability', async () =>
   tables.matches = [match('open', 'traveler', 'requested')];
   assert.equal((await fetchMyMatches())[0].requestAvailability, 'unknown');
 });
+
+test('private order context preserves shopping bookings when the public parcel join is hidden',async()=>{tables.matches=[{...match('shop','traveler','accepted'),parcel:null}];tables.shopping_orders=[{match_id:'shop'}];const [m]=await fetchMyMatches();assert.equal(m.purchaseMode,'online_purchase');});

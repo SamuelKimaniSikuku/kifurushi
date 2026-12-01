@@ -1,4 +1,7 @@
 "use client";
+import { ShoppingTripFields } from '@/components/ShoppingFields';
+import { shoppingTripSchema } from '@/lib/shopping';
+import { shoppingCopy } from '@/lib/locales/shopping';
 import { helpCopy } from '@/lib/locales/help';
 
 import { readPostRoute, safeReturnPath } from "@/lib/routes";
@@ -61,6 +64,9 @@ function PostTripForm() {
     fromCountry: "", fromCity: "", toCountry: "", toCity: "",
     departDate: "", spaceKg: "10", pricePerKg: "9", notes: "",
   });
+  const [acceptsShopping,setAcceptsShopping]=useState(false);
+  const [shoppingReceiveBy,setShoppingReceiveBy]=useState('');
+  const [shoppingError,setShoppingError]=useState('');
   const [cats, setCats] = useState<ParcelCategory[]>([]);
   const [minDate, setMinDate] = useState("");
   // Set when the member already has an open trip on this route and date; the
@@ -102,6 +108,7 @@ function PostTripForm() {
           pricePerKg: String(trip.pricePerKg),
           notes: trip.notes,
         });
+        setAcceptsShopping(trip.acceptsShopping ?? false); setShoppingReceiveBy(trip.shoppingReceiveBy ?? '');
         setCats(trip.categoriesAccepted);
       })
       .catch(() => {});
@@ -134,6 +141,7 @@ function PostTripForm() {
       focusFirstInvalid(errs);
       return;
     }
+    if(!shoppingTripSchema.safeParse({acceptsShopping,shoppingReceiveBy,departDate:form.departDate}).success){setShoppingError(shoppingCopy[lang].invalidDeadline);document.getElementById('shoppingReceiveBy')?.focus();return;}
     if (!session || submitting) return;
     setSubmitting(true);
     try {
@@ -143,9 +151,9 @@ function PostTripForm() {
         return;
       }
       if (editId) {
-        await updateTrip(editId, { ...parsed.data, categoriesAccepted: cats });
+        await updateTrip(editId, { ...parsed.data, categoriesAccepted: cats, acceptsShopping, shoppingReceiveBy:acceptsShopping?shoppingReceiveBy:null });
       } else {
-        const postedId = await addTrip({ ...parsed.data, categoriesAccepted: cats });
+        const postedId = await addTrip({ ...parsed.data, categoriesAccepted: cats, acceptsShopping, shoppingReceiveBy:acceptsShopping?shoppingReceiveBy:null });
         router.push(`/dashboard/listings?kind=trip&id=${postedId}&posted=1`);
         return;
       }
@@ -168,7 +176,7 @@ function PostTripForm() {
     }
     let live = true;
     const timer = setTimeout(() => {
-      fitForTrip(fromCountry, toCountry, departDate, cats)
+      fitForTrip(fromCountry, toCountry, departDate, cats, {acceptsShopping,shoppingReceiveBy})
         .then((f) => live && setFit(f))
         .catch(() => live && setFit(null));
     }, 350);
@@ -176,7 +184,7 @@ function PostTripForm() {
       live = false;
       clearTimeout(timer);
     };
-  }, [form.fromCountry, form.toCountry, form.departDate, form, cats]);
+  }, [form.fromCountry, form.toCountry, form.departDate, form, cats, acceptsShopping, shoppingReceiveBy]);
 
   // A changed route or date is a different trip — retract the duplicate warning.
   useEffect(() => {
@@ -364,7 +372,7 @@ function PostTripForm() {
         />
 
         {/* Who is already waiting for this trip. */}
-        <WaitingParcels categories={cats}
+        <WaitingParcels categories={cats} acceptsShopping={acceptsShopping} shoppingReceiveBy={shoppingReceiveBy}
           fromCountry={form.fromCountry}
           toCountry={form.toCountry}
           departDate={form.departDate}
@@ -450,6 +458,7 @@ function PostTripForm() {
             <p>{t.postTrip.duplicateWarning}</p>
           </div>
         )}
+        <ShoppingTripFields enabled={acceptsShopping} date={shoppingReceiveBy} departDate={form.departDate} onEnabled={v=>{setAcceptsShopping(v);setShoppingError('');}} onDate={v=>{setShoppingReceiveBy(v);setShoppingError('');}} error={shoppingError}/>
         {errors._submit && (
           <p role="alert" className="field-error mt-4">{errors._submit}</p>
         )}

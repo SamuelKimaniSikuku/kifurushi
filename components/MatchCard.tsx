@@ -1,4 +1,6 @@
 "use client";
+import ShoppingBooking from "./ShoppingBooking";
+import { shoppingCopy } from "@/lib/locales/shopping";
 
 import Link from "next/link";
 import { requestWeightCopy } from "@/lib/locales/requestWeight";
@@ -487,6 +489,7 @@ export default function MatchCard({
         onHandoverReady={() => chooseView("details")}
         whatsappUrl={waNumber && !ended && !done ? deliveryWhatsappHref(waNumber, match.id, lang) : undefined}
         onChanged={() => { reloadMessages(); onChanged(); }} />
+      {match.purchaseMode==='online_purchase' && activeView!=='details' && <button type="button" className="mx-4 my-2 min-h-11 rounded-lg bg-success-bg px-3 text-left text-sm font-semibold text-forest" onClick={()=>chooseView('details')}>{shoppingCopy[lang].title} · {shoppingCopy[lang].details} →</button>}
       {actionError && <p role="alert" className="mx-4 my-2 text-sm text-danger">{actionError}</p>}
       {confirmCapacity && capacityToAccept != null && <AcceptWithCapacity match={match} minimum={capacityToAccept} onClose={()=>setConfirmCapacity(false)} onAccepted={()=>{setConfirmCapacity(false);onChanged();}}/>}
       {chatVisible && <div role="tablist" aria-label={d.sections} className={`flex shrink-0 gap-5 border-b border-line ${conversation ? "px-4" : "mt-5"}`}>
@@ -539,6 +542,7 @@ export default function MatchCard({
       {!ended && !unavailableRequest && !match.receiptOutcome && <DeliveryTimeline status={match.status} />}
 
       {deliveryStatus}
+      {match.purchaseMode==='online_purchase' && <ShoppingBooking key={match.id} match={match} held={reportHold} onChanged={()=>{reloadMessages();onChanged();}}/>}
 
       {isTraveler && !ended && !done && <TripCapacity key={match.tripId} tripId={match.tripId} totalKg={match.tripSpaceKg} remainingKg={match.remainingKg} onChanged={onChanged} showBookings />}
 

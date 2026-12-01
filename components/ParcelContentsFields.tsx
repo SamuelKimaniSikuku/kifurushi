@@ -4,6 +4,7 @@ import { useLang } from "@/lib/i18n";
 import { ParcelCategory } from "@/lib/types";
 import { categoryNames, parcelContentsCopy } from "@/lib/locales/parcelContents";
 import { acceptsContents, packageTypes, suggestCategories } from "@/lib/parcelContents";
+import { shoppingCopy } from '@/lib/locales/shopping';
 import { journeyCopy } from '@/lib/locales/journey';
 
 const packageIcons = { envelope: Mail, bag: ShoppingBag, small_box: Package, large_box: PackageOpen, suitcase: Luggage, not_sure: HelpCircle };
@@ -13,11 +14,11 @@ const examples = [
  { label: "exampleBooks", category: "books", packaging: "small_box", Icon: BookOpen },
 ] as const;
 
-export default function ParcelContentsFields({ categories, onCategories, description, onDescription, itemCount, packageType, onDetails, error, prefix = "", acceptedCategories, compact = false }: {
+export default function ParcelContentsFields({ categories, onCategories, description, onDescription, itemCount, packageType, onDetails, error, prefix = "", acceptedCategories, compact = false, itemCountRequired = false }: {
  categories: ParcelCategory[]; onCategories: (cats: ParcelCategory[]) => void;
  description: string; onDescription: (v: string) => void; itemCount: string; packageType: string;
  onDetails: (key: "itemCount"|"packageType", value: string) => void; error?: string; prefix?: string;
- acceptedCategories?: ParcelCategory[]; compact?: boolean;
+ acceptedCategories?: ParcelCategory[]; compact?: boolean; itemCountRequired?: boolean;
 }) {
  const {lang} = useLang(); const s = parcelContentsCopy[lang]; const names = categoryNames[lang]; const j = journeyCopy[lang];
  const suggested = suggestCategories(description).filter(c => !categories.includes(c));
@@ -58,7 +59,7 @@ export default function ParcelContentsFields({ categories, onCategories, descrip
    <legend className="field-label">{s.categories}</legend><p className="mb-3 text-sm text-muted">{s.categoryHelp}</p>
    <div className="flex flex-wrap gap-2">{(Object.keys(names) as ParcelCategory[]).map(c => <button key={c} type="button" aria-pressed={categories.includes(c)} onClick={() => onCategories(categories.includes(c) ? categories.filter(x => x !== c) : [...categories,c])} className={`min-h-11 rounded-full border px-3 py-2 text-sm font-medium ${categories.includes(c) ? "border-forest bg-forest text-white" : "border-line-strong bg-white text-ink"}`}>{names[c]}</button>)}</div>
   </fieldset>
-  <details open={!compact || !!itemCount || !!error || undefined}><summary className={compact ? 'cursor-pointer text-sm font-medium text-forest' : 'hidden'}>{j.optional}</summary><div className="mt-2 max-w-xs"><label className="field-label" htmlFor={`${prefix}itemCount`}>{s.count}</label><input className="field" id={`${prefix}itemCount`} type="number" min="1" max="10000" step="1" inputMode="numeric" value={itemCount} onChange={e => onDetails("itemCount",e.target.value)} /></div></details>
+  <details open={itemCountRequired || !compact || !!itemCount || !!error || undefined}><summary className={compact && !itemCountRequired ? 'cursor-pointer text-sm font-medium text-forest' : 'hidden'}>{j.optional}</summary><div className="mt-2 max-w-xs"><label className="field-label" htmlFor={`${prefix}itemCount`}>{itemCountRequired ? shoppingCopy[lang].quantity : s.count}</label><input aria-required={itemCountRequired} className="field" id={`${prefix}itemCount`} type="number" min="1" max="10000" step="1" inputMode="numeric" value={itemCount} onChange={e => onDetails("itemCount",e.target.value)} /></div></details>
   {!compact && description.trim() && chosenPackage && <div className="rounded-xl border border-line bg-sand/50 p-4" aria-label={s.preview}>
    <p className="text-sm text-muted">{s.preview}</p><p className="mt-1 break-words font-semibold text-forest">{description}</p>
    <p className="mt-1 text-sm text-muted">{s[chosenPackage]}{Number.isInteger(Number(itemCount))&&Number(itemCount)>0 ? ` · ${s.items(Number(itemCount))}` : ''}</p>

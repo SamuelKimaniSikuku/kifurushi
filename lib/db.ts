@@ -10,6 +10,7 @@ import {
   Trip, ParcelRequest, MatchStatus, ParcelCategory, TransitUpdate, Review,
   Message,
 } from "./types";
+import { acceptsShopping, shoppingParcelSchema } from './shopping';
 import { acceptsContents } from "./parcelContents";
 import { personSlug } from "./people";
 import { briefDeclaration, declarationSchema, type DeclarationDraft } from "./parcelSafety";
@@ -41,6 +42,8 @@ interface TripRow {
   price_per_kg: number;
   notes: string | null;
   categories: string[] | null;
+  accepts_shopping?: boolean;
+  shopping_receive_by?: string | null;
   created_at: string;
   profile: ProfileRow | null;
 }
@@ -56,6 +59,8 @@ interface ParcelRow {
   weight_kg: number | null;
   categories: string[] | null;
   description: string;
+  purchase_mode?: 'parcel' | 'online_purchase';
+  product_url?: string | null;
   item_count: number | null;
   package_type: ParcelRequest["packageType"];
   weight_kind: ParcelRequest["weightKind"];
@@ -80,6 +85,7 @@ function mapTrip(row: TripRow): Trip {
     toCountry: row.to_country,
     toCity: row.to_city,
     departDate: row.depart_date,
+    acceptsShopping: row.accepts_shopping ?? false, shoppingReceiveBy: row.shopping_receive_by ?? null,
     spaceKg: Number(row.space_kg),
     bookedKg: Number(row.booked_kg ?? 0),
     remainingKg: Number(row.remaining_kg ?? row.space_kg),
@@ -106,6 +112,7 @@ function mapParcel(row: ParcelRow): ParcelRequest {
     weightKg: row.weight_kg == null ? null : Number(row.weight_kg),
     categories: (row.categories ?? []) as ParcelCategory[],
     description: row.description,
+    purchaseMode: row.purchase_mode ?? 'parcel', productUrl: row.product_url ?? null,
     itemCount: row.item_count ?? null, packageType: row.package_type ?? null, weightKind: row.weight_kind ?? null,
     budgetUsd: Number(row.budget_usd),
     createdAt: row.created_at,
@@ -140,6 +147,7 @@ export interface NewTrip {
   pricePerKg: number;
   notes: string;
   categoriesAccepted: ParcelCategory[];
+  acceptsShopping?: boolean; shoppingReceiveBy?: string | null;
 }
 
 export async function addTrip(t: NewTrip): Promise<string> {
@@ -157,6 +165,7 @@ export async function addTrip(t: NewTrip): Promise<string> {
     price_per_kg: t.pricePerKg,
     notes: t.notes || null,
     categories: t.categoriesAccepted,
+    accepts_shopping: t.acceptsShopping ?? false, shopping_receive_by: t.acceptsShopping ? t.shoppingReceiveBy : null,
   }).select("id").single();
   if (error) {
     await reportIncident("listing_post_failed", "A member could not post a trip", {
@@ -291,7 +300,8 @@ export async function fetchWaitingParcels(
   fromCountry: string,
   toCountry: string,
   departDate: string,
-  categories?: ParcelCategory[]
+  categories?: ParcelCategory[],
+  shopping?: {acceptsShopping:boolean;shoppingReceiveBy:string}
 ): Promise<ParcelRequest[]> {
   const { data: auth } = await supabase.auth.getSession();
   const uid = auth.session?.user.id;
@@ -309,7 +319,7 @@ export async function fetchWaitingParcels(
   if (error) return [];
   return ((data ?? []) as unknown as ParcelRow[])
     .map(mapParcel)
-    .filter((p) => p.senderId !== uid && (!categories || acceptsContents(categories,p.categories)))
+    .filter((p) => p.senderId !== uid && acceptsShopping(shopping??{},p) && (!categories || acceptsContents(categories,p.categories)))
     .slice(0, 3);
 }
 
@@ -341,19 +351,20 @@ export async function fitForTrip(
   fromCountry: string,
   toCountry: string,
   departDate: string,
-  categories?: ParcelCategory[]
+  categories?: ParcelCategory[],
+  shopping?: {acceptsShopping:boolean;shoppingReceiveBy:string}
 ): Promise<CorridorFit> {
   const today = new Date().toISOString().slice(0, 10);
   const { data, error } = await supabase
     .from("parcels")
-    .select("needed_by,categories")
+    .select("needed_by,categories,purchase_mode")
     .eq("status", "open")
     .eq("from_country", fromCountry)
     .eq("to_country", toCountry)
     .gte("needed_by", today);
   if (error) throw error;
 
-  const dates = (data ?? []).filter(r => !categories || acceptsContents(categories,r.categories)).map((r) => r.needed_by as string);
+  const dates = (data ?? []).filter(r => acceptsShopping(shopping??{},{purchaseMode:r.purchase_mode}) && (!categories || acceptsContents(categories,r.categories))).map((r) => r.needed_by as string);
   const fits = dates.filter((d) => d >= departDate);
   const missed = dates.filter((d) => d < departDate);
   return {
@@ -408,12 +419,13 @@ export interface NewParcel {
   itemCount?: number | null;
   packageType?: ParcelRequest["packageType"];
   weightKind?: ParcelRequest["weightKind"];
+  purchaseMode?: 'parcel' | 'online_purchase'; productUrl?: string | null;
   declaration: DeclarationDraft;
 }
 
 export async function addParcel(p: NewParcel): Promise<string> {
   const declaration = declarationSchema.parse(briefDeclaration(p.description, p.declaration));
-  const parcel = { ...parcelSchema.parse(p), categories: p.categories, itemCount: p.itemCount ?? null, packageType: p.packageType ?? null, weightKind: p.weightKg == null ? null : p.weightKind ?? null };
+  const parcel = { ...shoppingParcelSchema.parse({purchaseMode:p.purchaseMode ?? 'parcel',productUrl:p.productUrl ?? ''}), ...parcelSchema.parse(p), categories: p.categories, itemCount: p.itemCount ?? null, packageType: p.packageType ?? null, weightKind: p.weightKg == null ? null : p.weightKind ?? null };
   const { data, error } = await supabase.rpc("save_parcel", {
     p_parcel: parcel, p_items: declaration.items,
     p_photo_paths: declaration.photoPaths, p_attested: declaration.attested,
@@ -510,6 +522,7 @@ export async function updateTrip(id: string, t: NewTrip): Promise<void> {
       price_per_kg: t.pricePerKg,
       notes: t.notes || null,
       categories: t.categoriesAccepted,
+    accepts_shopping: t.acceptsShopping ?? false, shopping_receive_by: t.acceptsShopping ? t.shoppingReceiveBy : null,
     })
     .eq("id", id);
   if (error) throw error;
@@ -530,7 +543,7 @@ export async function updateTripCapacity(id: string, totalKg: number): Promise<{
 
 export async function updateParcel(id: string, p: NewParcel): Promise<void> {
   const declaration = declarationSchema.parse(briefDeclaration(p.description, p.declaration));
-  const parcel = { ...parcelSchema.parse(p), categories: p.categories, itemCount: p.itemCount ?? null, packageType: p.packageType ?? null, weightKind: p.weightKg == null ? null : p.weightKind ?? null };
+  const parcel = { ...shoppingParcelSchema.parse({purchaseMode:p.purchaseMode ?? 'parcel',productUrl:p.productUrl ?? ''}), ...parcelSchema.parse(p), categories: p.categories, itemCount: p.itemCount ?? null, packageType: p.packageType ?? null, weightKind: p.weightKg == null ? null : p.weightKind ?? null };
   const { error } = await supabase.rpc("save_parcel", {
     p_parcel_id: id, p_parcel: parcel, p_items: declaration.items,
     p_photo_paths: declaration.photoPaths, p_attested: declaration.attested,
@@ -553,6 +566,7 @@ export interface MyListing {
   /** parcels: weight_kg · trips: remaining_kg */
   kg: number | null;
   categories: ParcelCategory[];
+  acceptsShopping?: boolean; shoppingReceiveBy?: string | null; purchaseMode?: 'parcel' | 'online_purchase';
 }
 
 function mapListing(
@@ -563,6 +577,7 @@ function mapListing(
     date: string;
     kg: number | null;
     categories: string[];
+    accepts_shopping?: boolean; shopping_receive_by?: string | null; purchase_mode?: 'parcel' | 'online_purchase';
   }[]
 ) {
   return rows.map((r) => ({
@@ -572,6 +587,7 @@ function mapListing(
     date: r.date,
     kg: r.kg == null ? null : Number(r.kg),
     categories: r.categories as ParcelCategory[],
+    acceptsShopping:r.accepts_shopping ?? false, shoppingReceiveBy:r.shopping_receive_by ?? null, purchaseMode:r.purchase_mode ?? 'parcel',
   }));
 }
 
@@ -581,7 +597,7 @@ export async function fetchMyOpenParcels(): Promise<MyListing[]> {
   if (!uid) return [];
   const { data, error } = await supabase
     .from("parcels")
-    .select("id, from_country, to_country, date:needed_by, kg:weight_kg, categories")
+    .select("id, from_country, to_country, date:needed_by, kg:weight_kg, categories, purchase_mode")
     .eq("sender_id", uid)
     .eq("status", "open")
     .order("created_at", { ascending: false });
@@ -595,7 +611,7 @@ export async function fetchMyOpenTrips(): Promise<MyListing[]> {
   if (!uid) return [];
   const { data, error } = await supabase
     .from("trips")
-    .select("id, from_country, to_country, date:depart_date, kg:remaining_kg, categories")
+    .select("id, from_country, to_country, date:depart_date, kg:remaining_kg, categories, accepts_shopping, shopping_receive_by")
     .eq("traveler_id", uid)
     .eq("status", "open")
     .order("created_at", { ascending: false });
@@ -625,6 +641,8 @@ export interface MatchDetail {
   remainingKg: number | null;
   tripSpaceKg?: number | null;
   requestAvailability?: "available" | "booked_elsewhere" | "unavailable" | "unknown";
+  purchaseMode?: 'parcel' | 'online_purchase';
+  productUrl?: string | null;
   canReview?: boolean;
   canReportReceipt?: boolean;
   receiptOutcome?: "received" | "missing_items" | "not_received" | null;
@@ -641,7 +659,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
       `id, trip_id, parcel_id, requester_id, status, updated_at, code_hash,
        trip:trips!matches_trip_id_fkey(from_city, to_city, traveler_id, space_kg, remaining_kg,
          profile:profiles!trips_traveler_id_fkey(id, full_name)),
-       parcel:parcels!matches_parcel_id_fkey(sender_id, weight_kg,
+       parcel:parcels!matches_parcel_id_fkey(sender_id, weight_kg, purchase_mode, product_url,
          profile:profiles!parcels_sender_id_fkey(id, full_name))`
     )
     .order("updated_at", { ascending: false });
@@ -666,6 +684,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
     parcel: {
       sender_id: string;
       weight_kg: number | null;
+      purchase_mode?: 'parcel' | 'online_purchase'; product_url?: string | null;
       profile: { id: string; full_name: string } | null;
     } | null;
   }
@@ -688,6 +707,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
       counterpartyName: counterProfile?.full_name ?? "your match partner",
       route: trip ? `${trip.from_city} → ${trip.to_city}` : "Delivery",
       hasCode: !!row.code_hash,
+      purchaseMode: parcel?.purchase_mode ?? 'parcel' as const, productUrl: parcel?.product_url ?? null,
       parcelWeightKg: parcel?.weight_kg == null ? null : Number(parcel.weight_kg),
       remainingKg: trip?.remaining_kg == null ? null : Number(trip.remaining_kg),
       tripSpaceKg: trip?.space_kg == null ? null : Number(trip.space_kg),
@@ -728,8 +748,12 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
   }>(
     (Array.isArray(feedback) ? feedback : []).map((f) => [f.match_id, f])
   );
+  const {data:shopping,error:shoppingError}=await supabase.from('shopping_orders').select('match_id');
+  if(shoppingError) throw shoppingError;
+  const shoppingIds=new Set((shopping??[]).map(o=>o.match_id));
   return details.map((d) => {
     const state = states.get(d.id);
+    if(shoppingIds.has(d.id))d.purchaseMode='online_purchase';
     // A hidden listing is different from an unknown weight. Use the
     // participant-scoped context, including an explicitly unset weight.
     return {

@@ -1,5 +1,6 @@
 "use client";
 
+import { shoppingCopy } from '@/lib/locales/shopping';
 import Link from "next/link";
 import { BellRing, Calendar, Check, Pencil, Plane, Star } from "lucide-react";
 import { Trip } from "@/lib/types";
@@ -55,6 +56,7 @@ export default function TripCard({
 
   return (
     <article className="card card-lift group flex h-full min-w-0 flex-col gap-4 p-5">
+      {trip.acceptsShopping && trip.shoppingReceiveBy && trip.shoppingReceiveBy>=new Date().toISOString().slice(0,10) && <span className="text-xs font-semibold text-leaf">{shoppingCopy[lang].badge} · {trip.shoppingReceiveBy}</span>}
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <Avatar name={trip.travelerName} />
