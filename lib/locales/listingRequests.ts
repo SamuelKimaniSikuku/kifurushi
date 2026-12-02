@@ -8,12 +8,12 @@ interface Copy {
 export const listingRequestCopy: Record<Lang, Copy> = {
   en: {
     sent: "Request sent", view: "View conversation", checking: "Checking request…",
-    error: "We couldn’t check your existing requests. Try again before sending another offer.", retry: "Retry request check",
+    error: "We couldn’t check your existing requests. Try again before sending another request.", retry: "Retry request check",
     statuses: { requested: "Request received", accepted: "Accepted", escrow_paid: "Details agreed", picked_up: "Collected", in_transit: "In transit", delivered: "Delivered", released: "Completed", declined: "Request declined", cancelled: "Request cancelled", disputed: "Issue reported" },
   },
   fr: {
     sent: "Demande envoyée", view: "Voir la conversation", checking: "Vérification de la demande…",
-    error: "Impossible de vérifier vos demandes existantes. Réessayez avant d’envoyer une autre offre.", retry: "Vérifier à nouveau",
+    error: "Impossible de vérifier vos demandes existantes. Réessayez avant d’envoyer une autre demande.", retry: "Vérifier à nouveau",
     statuses: { requested: "Demande reçue", accepted: "Acceptée", escrow_paid: "Détails convenus", picked_up: "Colis récupéré", in_transit: "En route", delivered: "Livré", released: "Terminée", declined: "Demande refusée", cancelled: "Demande annulée", disputed: "Problème signalé" },
   },
   sw: {
