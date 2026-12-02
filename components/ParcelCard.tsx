@@ -13,6 +13,9 @@ import { categoryNames, parcelContentsCopy } from "@/lib/locales/parcelContents"
 import { displayWeight } from "@/lib/parcelContents";
 import ShareListing from "@/components/ShareListing";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
+import type { ListingRequest } from "@/lib/listingRequests";
+import { listingRequestCopy } from "@/lib/locales/listingRequests";
+import { conversationHref } from "@/lib/matching";
 
 export default function ParcelCard({
   parcel,
@@ -21,6 +24,9 @@ export default function ParcelCard({
   mine,
   pending = 0,
   working = false,
+  request,
+  viewerId,
+  checkingRequest = false,
 }: {
   parcel: ParcelRequest;
   onOffer?: (parcel: ParcelRequest) => void;
@@ -28,10 +34,14 @@ export default function ParcelCard({
   mine?: boolean;
   pending?: number;
   working?: boolean;
+  request?: ListingRequest;
+  viewerId?: string;
+  checkingRequest?: boolean;
 }) {
   const t = useT();
   const { lang } = useLang();
   const pc = parcelContentsCopy[lang];
+  const rc = listingRequestCopy[lang];
   const date = new Date(`${parcel.neededBy}T12:00:00`).toLocaleDateString(lang, {
     day: "numeric",
     month: "short",
@@ -148,7 +158,11 @@ export default function ParcelCard({
         </div>
       ) : (
         <div className="mt-auto flex items-stretch justify-end gap-2 pt-1">
-          {onOffer && (requested ? (
+          {request ? <Link href={conversationHref(request.id)}
+            className="inline-flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-success-bg px-3 py-2.5 text-center text-sm font-semibold text-forest hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2">
+            <span>{request.status === "requested" && request.requesterId === viewerId ? rc.sent : rc.statuses[request.status]}</span>
+            <span className="text-xs underline underline-offset-2">{rc.view} →</span>
+          </Link> : onOffer && (requested ? (
             <button
               type="button"
               disabled
@@ -158,8 +172,8 @@ export default function ParcelCard({
               {t.browse.offerSent}
             </button>
           ) : (
-            <button className="btn-primary min-w-0 flex-1 px-3" disabled={working} onClick={() => onOffer(parcel)}>
-              {t.browse.offerToCarry}
+            <button className="btn-primary min-w-0 flex-1 px-3" disabled={working || checkingRequest} onClick={() => onOffer(parcel)}>
+              {checkingRequest ? rc.checking : t.browse.offerToCarry}
             </button>
           ))}
           {shareAction}

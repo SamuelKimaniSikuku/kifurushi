@@ -15,6 +15,7 @@ import { acceptsContents } from "./parcelContents";
 import { personSlug } from "./people";
 import { briefDeclaration, declarationSchema, type DeclarationDraft } from "./parcelSafety";
 import { parcelSchema, reviewSchema, tripCapacitySchema } from "./validation";
+import type { ListingRequest } from "./listingRequests";
 
 // ---------------------------------------------------------------------------
 // Row mappers. Profile joins power the display fields (name, badge, rating).
@@ -646,6 +647,21 @@ export interface MatchDetail {
   canReview?: boolean;
   canReportReceipt?: boolean;
   receiptOutcome?: "received" | "missing_items" | "not_received" | null;
+}
+
+/** Lightweight listing status, using the existing participant-only matches RLS. */
+export async function fetchMyListingRequests(expectedUserId: string): Promise<ListingRequest[]> {
+  const { data: auth, error: authError } = await supabase.auth.getSession();
+  if (authError) throw authError;
+  if (!expectedUserId || auth.session?.user.id !== expectedUserId) throw new Error("Session changed");
+  const { data, error } = await supabase.from("matches")
+    .select("id, trip_id, parcel_id, requester_id, status, updated_at")
+    .order("updated_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map(row => ({
+    id: row.id, tripId: row.trip_id, parcelId: row.parcel_id,
+    requesterId: row.requester_id, status: row.status as MatchStatus, updatedAt: row.updated_at,
+  }));
 }
 
 export async function fetchMyMatches(): Promise<MatchDetail[]> {

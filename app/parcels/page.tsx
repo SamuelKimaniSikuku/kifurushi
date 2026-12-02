@@ -10,6 +10,10 @@ import ParcelCard from "@/components/ParcelCard";
 import ParcelOfferMismatch from "@/components/ParcelOfferMismatch";
 import BrowseFilters from "@/components/BrowseFilters";
 import ListingError from "@/components/ListingError";
+import RequestStatusError from "@/components/RequestStatusError";
+import { useListingRequests } from "@/lib/useListingRequests";
+import { parcelRequestFor } from "@/lib/listingRequests";
+import { conversationHref } from "@/lib/matching";
 import { postHref } from "@/lib/routes";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import Toast from "@/components/ui/Toast";
@@ -27,7 +31,7 @@ function ParcelsContent() {
   const router = useRouter();
   const gate = useContactGate();
   const t = useT();
-  const { session } = useSession();
+  const { session, loading: authLoading } = useSession();
   const [attention, setAttention] = useState<Attention | null>(null);
   const [parcels, setParcels] = useState<ParcelRequest[]>([]);
   const browse = useBrowseFilters("/parcels");
@@ -37,7 +41,8 @@ function ParcelsContent() {
   const [reload, setReload] = useState(0);
   const [toast, setToast] = useState("");
   const [loaded, setLoaded] = useState(false);
-  const [requestedIds, setRequestedIds] = useState<Set<string>>(new Set());
+  const requests = useListingRequests(session?.userId, authLoading, reload);
+  const [workingId, setWorkingId] = useState<string | null>(null);
   const [mismatch, setMismatch] = useState<{parcel:ParcelRequest;trips:MyListing[]}|null>(null);
 
   useEffect(() => {
@@ -68,8 +73,12 @@ function ParcelsContent() {
   );
 
   async function handleOffer(parcel: ParcelRequest) {
+    if (workingId) return;
+    setWorkingId(parcel.id);
     try {
       if (!(await gate())) return;
+      const existing = parcelRequestFor(await requests.refresh(), parcel.id);
+      if (existing) { router.push(conversationHref(existing.id)); return; }
       // An offer joins one of MY trips to this parcel — same route only.
       // Start the conversation on a compatible route and date.
       // The parties agree the weight before accepting.
@@ -99,11 +108,15 @@ function ParcelsContent() {
         router.push(`/post/trip?${q.toString()}`);
         return;
       }
-      await requestMatch(sameRoute.id, parcel.id);
-      setRequestedIds((prev) => new Set(prev).add(parcel.id));
-      setToast(`Offer sent to ${parcel.senderName} — you can chat with them from your dashboard now.`);
+      const outcome = await requestMatch(sameRoute.id, parcel.id);
+      await requests.refresh().catch(() => {});
+      setToast(outcome === "created"
+        ? `Offer sent to ${parcel.senderName} — you can chat with them from your dashboard now.`
+        : "You already have a conversation for this parcel. Open it from your dashboard.");
     } catch {
       setToast("Could not send the offer — please try again.");
+    } finally {
+      setWorkingId(null);
     }
   }
 
@@ -132,6 +145,7 @@ function ParcelsContent() {
         <Link href={postHref("trip", { from, to })} className="btn-accent"><Plane size={18} aria-hidden />{x.postTrip}</Link>
       </div>
       <BrowseFilters kind="parcels" {...browse} />
+      {requests.error && <RequestStatusError retry={requests.refresh} />}
 
       {!loaded ? (
         <div aria-busy="true" aria-label={x.loading} className="mt-6 grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -158,7 +172,10 @@ function ParcelsContent() {
                   <ParcelCard
                     parcel={p}
                     onOffer={handleOffer}
-                    requested={requestedIds.has(p.id)}
+                    request={requests.forParcel(p.id)}
+                    viewerId={session?.userId}
+                    checkingRequest={requests.loading}
+                    working={!!workingId}
                     mine={!!session && p.senderId === session.userId}
                     pending={attention?.byParcel[p.id] ?? 0}
                   />

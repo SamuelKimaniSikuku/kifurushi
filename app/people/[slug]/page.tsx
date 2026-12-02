@@ -21,6 +21,11 @@ import { reviewCopy } from "@/lib/locales/reviews";
 import Stars from "@/components/ui/Stars";
 import EmptyState from "@/components/ui/EmptyState";
 import Toast from "@/components/ui/Toast";
+import RequestStatusError from "@/components/RequestStatusError";
+import { useListingRequests } from "@/lib/useListingRequests";
+import { parcelRequestFor } from "@/lib/listingRequests";
+import { conversationHref } from "@/lib/matching";
+import { useSession } from "@/lib/auth";
 import {
   fetchPersonProfile, fetchMyOpenParcels, fetchMyOpenTrips, requestMatch,
   PersonProfile,
@@ -61,6 +66,9 @@ export default function PersonProfilePage({
   const [ready, setReady] = useState(false);
   const [toast, setToast] = useState("");
   const [requestedIds, setRequestedIds] = useState<Set<string>>(new Set());
+  const { session, loading: authLoading } = useSession();
+  const requests = useListingRequests(session?.userId, authLoading);
+  const [offering, setOffering] = useState(false);
 
   const { slug } = params;
 
@@ -88,18 +96,24 @@ export default function PersonProfilePage({
   }
 
   async function handleOffer(parcel: ParcelRequest) {
-    if (!(await gate())) return;
+    if (offering) return;
+    setOffering(true);
     try {
+      if (!(await gate())) return;
+      const existing = parcelRequestFor(await requests.refresh(), parcel.id);
+      if (existing) { router.push(conversationHref(existing.id)); return; }
       const [myTrip] = await fetchMyOpenTrips();
       if (!myTrip) {
         router.push("/post/trip?then=offer");
         return;
       }
-      await requestMatch(myTrip.id, parcel.id);
-      setRequestedIds((prev) => new Set(prev).add(parcel.id));
-      setToast(`Offer sent to ${parcel.senderName}. Track it in your dashboard.`);
+      const outcome = await requestMatch(myTrip.id, parcel.id);
+      await requests.refresh().catch(() => {});
+      setToast(outcome === "created" ? `Offer sent to ${parcel.senderName}. Track it in your dashboard.` : "You already have a conversation for this parcel. Open it from your dashboard.");
     } catch {
       setToast("Could not send the offer — please try again.");
+    } finally {
+      setOffering(false);
     }
   }
 
@@ -234,6 +248,7 @@ export default function PersonProfilePage({
 
       {person.openParcels.length > 0 && (
         <section className="mt-10">
+          {requests.error && <RequestStatusError retry={requests.refresh} />}
           <h2 className="flex items-center gap-2 font-display text-2xl font-bold tracking-tight text-forest md:text-3xl">
             <Package size={22} strokeWidth={2} className="shrink-0 text-clay" aria-hidden />
             Open parcel requests
@@ -249,7 +264,11 @@ export default function PersonProfilePage({
                 key={p.id}
                 parcel={p}
                 onOffer={handleOffer}
-                requested={requestedIds.has(p.id)}
+                request={requests.forParcel(p.id)}
+                viewerId={session?.userId}
+                checkingRequest={requests.loading}
+                working={offering}
+                mine={p.senderId === session?.userId}
               />
             ))}
           </div>
