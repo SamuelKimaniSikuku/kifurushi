@@ -196,6 +196,9 @@ export default function PrivacyPage() {
           members, and your public profile page is reachable by anyone with the
           link.
         </p>
+        <p>
+          Platform feedback submitted through “Review Kifurushi” includes your account, star rating, optional comment and testimonial permission. It is visible only to you and authorised administrators. You can edit your feedback and permission at /review. We do not publish it automatically; featuring a comment with your first name requires your optional permission. Contact hello@kifurushiapp.com to request removal of a featured testimonial.
+        </p>
         <p className="font-semibold">
           Delivery complaint photos and reported received weights are private to the reporter and authorised support staff. Public reviews remain separate from these reports. Your email address and payment details are never shown to other members. WhatsApp sharing is optional and limited to accepted match partners.
         </p>

@@ -13,6 +13,7 @@ import {
   fetchMoneyTotals, fetchMyMatches, fetchVerification, isAdmin, MatchDetail,
   MoneyTotals, VerificationState,
 } from "@/lib/db";
+import PlatformReviewInvitation from "@/components/PlatformReviewInvitation";
 import NextSteps from "@/components/NextSteps";
 import DeliveryInbox from "@/components/DeliveryInbox";
 import { inboxCopy } from "@/lib/locales/inbox";
@@ -200,6 +201,7 @@ export default function DashboardPage() {
       </nav>
 
       <section id="deliveries" hidden={section !== "deliveries"} className="scroll-mt-24" aria-label={inboxText.deliveries}>
+        {matches.some(m => m.status === "released") && <PlatformReviewInvitation key={session.userId} userId={session.userId} />}
         <NextSteps matches={matches} userId={session.userId} />
         <DeliveryInbox matches={matches} myUserId={session.userId} active={section === "deliveries"}
           onChanged={() => {
