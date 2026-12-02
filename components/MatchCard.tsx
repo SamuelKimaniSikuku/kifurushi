@@ -208,6 +208,7 @@ export default function MatchCard({
     const sync = () => {
       const target = readDeliveryTarget(window.location.hash);
       if (target?.id === match.id) { setView(target.view); setOpen(true); }
+      else if (["#deliveries", "#chats", "#unread"].includes(window.location.hash)) setView("messages");
     };
     sync(); window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
@@ -491,7 +492,7 @@ export default function MatchCard({
       <MatchSafety match={match} myUserId={myUserId} onChanged={onChanged} onReady={setInspectionReady} onMessage={() => { chooseView("messages"); document.getElementById(`messages-tab-${match.id}`)?.focus({ preventScroll: true }); }}>
       {({ inspection, parcelDetails, refusal, progress }) => <>
       {activeView==='details'&&conversation&&<a href="/dashboard#tracking" className="mx-4 mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-forest underline"><ArrowLeft size={16} aria-hidden/>{trackingText.back}</a>}
-      <details key={activeView} open={activeView==='messages'||match.status==='requested'} className="shrink-0">
+      <details open={activeView==='messages'||match.status==='requested'} className="shrink-0">
       <summary className={activeView==='messages'||match.status==='requested'?'hidden':'cursor-pointer border-b border-line px-4 py-3 text-sm font-semibold text-forest'}>{trackingText.bookings}</summary>
       <DeliveryOffer compact={conversation && activeView==='messages'} key={match.id} match={match} myUserId={myUserId}
         paused={done || reportHold || !!match.trackingReceipt || !!match.receiptOutcome || !!progress?.refused}
