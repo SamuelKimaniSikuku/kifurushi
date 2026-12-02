@@ -16,12 +16,13 @@ import { journeyCopy } from '@/lib/locales/journey';
 import type { MatchDetail } from '@/lib/db';
 import { displayWeight } from '@/lib/parcelContents';
 import AgreedFee from './AgreedFee';
+import { trackingCopy } from '@/lib/locales/tracking';
 
 /** One compact booking card; detailed terms stay in an accessible dialog. */
-export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,actionHref,onChanged,onHandoverReady,openRequest=0,whatsappUrl,onAccept,acceptDisabled=false}:{
+export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,actionHref,onChanged,onHandoverReady,openRequest=0,whatsappUrl,onAccept,acceptDisabled=false,compact=false}:{
  match:MatchDetail;myUserId:string;paused:boolean;refreshKey:string;action:DeliveryAction;actionHref:string;
  onChanged:()=>void;onHandoverReady:()=>void;openRequest?:number;whatsappUrl?:string;
- onAccept?:()=>void;acceptDisabled?:boolean;
+ onAccept?:()=>void;acceptDisabled?:boolean;compact?:boolean;
 }) {
  const {lang}=useLang(),s=bookingCopy[lang],e=engagementCopy[lang],r=deliveryReturnCopy[lang],j=journeyCopy[lang];
  const locale=lang==='fr'?'fr-FR':lang==='sw'?'sw-KE':'en-GB';
@@ -96,16 +97,22 @@ export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,a
   <div className="flex items-start justify-between gap-3">
    <div className="min-w-0 flex-1"><p className="flex items-center gap-2 font-semibold text-forest"><Package size={16} className="shrink-0" aria-hidden/><span className="truncate" title={summary?.contents}>{summary?.contents||e.parcel}</span></p>
     <p className="mt-1 text-muted">{summary?.weight_kg!=null?displayWeight(summary.weight_kg):match.parcelWeightKg!=null?displayWeight(match.parcelWeightKg):summary?s.unknown:e.loading}</p></div>
-   <div className="shrink-0 text-right"><p className="font-semibold text-forest">{current?.status==='accepted'?s.agreed:current?money(current):match.status==='accepted'?e.accepted:match.status==='requested'?e.feePending:e.feeNotRecorded}</p><p className="mt-1 text-xs text-muted">{current?.status==='pending'?s.pending:''}</p></div>
+   <div className="shrink-0 text-right"><p className="font-semibold text-forest">{current?.status==='accepted'?money(current):current?money(current):match.status==='accepted'?e.accepted:match.status==='requested'?e.feePending:e.feeNotRecorded}</p><p className="mt-1 text-xs text-muted">{current?.status==='pending'?s.pending:''}</p></div>
   </div>
+  {!compact&&<>
   <AgreedFee offer={current} lang={lang}/>
   {current?.collection_date&&<p className="mt-1 text-xs text-muted">{e.collection}: {date(current.collection_date)}{current.delivery_date?` · ${e.delivery}: ${date(current.delivery_date)}`:''}</p>}
   {!current?.collection_date&&current?.delivery_date&&<p className="mt-1 text-xs text-muted">{e.delivery}: {date(current.delivery_date)}</p>}
   {current?.handover && <p className="mt-2 whitespace-pre-wrap break-words text-sm"><span className="font-medium text-forest">{current.status === 'accepted' ? j.arrangement : j.proposedArrangement}: </span>{current.handover}</p>}
   <p className="mt-3 text-xs font-semibold text-muted">{j.nextStep}</p>
-  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+  </>}
+  {compact&&match.status!=='requested'&&match.status!=='accepted'?<div className="mt-2 flex flex-wrap items-center gap-x-4">
+    <a href={deliveryPath(match.id)} className="inline-flex min-h-11 items-center font-semibold text-forest underline">{trackingCopy[lang].track} →</a>
+    <button type="button" className="min-h-11 text-xs text-muted underline" onClick={openAgreement}>{trackingCopy[lang].bookings}</button>
+  </div>:<>  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
    {action==='respond'&&onAccept?<><p className="w-full text-muted">{helpCopy[lang].requestHelp}</p><button type="button" className="btn-primary min-h-11 text-sm" disabled={acceptDisabled} onClick={onAccept}>{helpCopy[lang].accept}</button></>:simpleBooking?<><p className="w-full text-muted">{e.acceptedHelp}</p><button type="button" disabled={busy} className="btn-primary min-h-11 text-sm" onClick={prepareHandover}>{e.prepareHandover}</button></>:action==='waiting'?<p className="w-full text-muted">{j.waiting}</p>:action==='agree'&&!paused?<button type="button" disabled={!summary} className="btn-primary min-h-11 text-sm" onClick={openAgreement}>{primary}</button>:<a href={actionHref} className="btn-primary min-h-11 text-sm">{primary}</a>}
   </div>
+</>}
   <details className="mt-1"><summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-forest underline underline-offset-2">{helpCopy[lang].options}</summary><div className="flex flex-wrap gap-x-4 gap-y-1">
    <a href={deliveryPath(match.id)} className="inline-flex min-h-11 items-center text-forest underline underline-offset-2">{inboxCopy[lang].details}</a>
    <button type="button" className="min-h-11 font-medium text-forest underline underline-offset-2" onClick={()=>{if(simpleBooking)edit();else{setEditing(false);setViewing(true);}}}>{simpleBooking?e.addDetails:e.details}</button>
@@ -119,6 +126,7 @@ export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,a
   <dialog ref={dialog} onCancel={event=>{if(busy)event.preventDefault();else{setViewing(false);setEditing(false);}}} onClose={()=>{setViewing(false);setEditing(false);}} className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-black/40" aria-label={e.summary}>
    <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-forest">{e.summary}</h2><button type="button" disabled={busy} className="btn-ghost min-h-11" onClick={()=>setViewing(false)}>{s.close}</button></div>
    <p className="font-medium">{match.route}</p><p className="mt-1 break-words">{summary?.contents}{summary?.weight_kg!=null?` · ${displayWeight(summary.weight_kg)}`:''}</p>
+   <AgreedFee offer={current} lang={lang}/>
    {current&&!editing?<div className="mt-4 rounded-xl bg-sand p-4">
     <p className="font-semibold text-forest">{current.status==='accepted'?s.agreed:s.pending} · {money(current)}</p>
     <p className="mt-2 whitespace-pre-wrap break-words">{current.handover}</p>

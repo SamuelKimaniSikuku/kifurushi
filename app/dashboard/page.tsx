@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Gift, Hand, Package, Plane, Star,
+  Gift, Hand, Package, Plane, Star, MessageSquare, ArrowRight,
 } from "lucide-react";
 import {
   fetchSession, fetchMembership, signOut, Session, Membership,
@@ -14,6 +14,9 @@ import {
   MoneyTotals, VerificationState,
 } from "@/lib/db";
 import PlatformReviewInvitation from "@/components/PlatformReviewInvitation";
+import ParcelTracking from '@/components/ParcelTracking';
+import { dashboardSection, filterTrackedParcels, type DashboardSection } from '@/lib/parcelTracking';
+import { trackingCopy } from '@/lib/locales/tracking';
 import NextSteps from "@/components/NextSteps";
 import DeliveryInbox from "@/components/DeliveryInbox";
 import { inboxCopy } from "@/lib/locales/inbox";
@@ -52,7 +55,8 @@ export default function DashboardPage() {
   const { lang } = useLang();
   const reviewText = reviewCopy[lang];
   const inboxText = inboxCopy[lang];
-  const [section, setSection] = useState<"deliveries" | "ratings" | "account">("deliveries");
+  const trackingText = trackingCopy[lang];
+  const [section, setSection] = useState<DashboardSection>("overview");
   const [session, setSession] = useState<Session | null>(null);
   const [membership, setMembership] = useState<Membership | null>(null);
   const [matches, setMatches] = useState<MatchDetail[]>([]);
@@ -106,11 +110,26 @@ export default function DashboardPage() {
     };
   }, [router, loadAttempt]);
 
+  const [refreshError,setRefreshError]=useState(false);
+  const refreshVersion=useRef(0);
+  const refreshMatches=useCallback(async()=>{
+    const version=++refreshVersion.current;
+    try {const next=await fetchMyMatches();if(version===refreshVersion.current){setMatches(next);setRefreshError(false);}}
+    catch {if(version===refreshVersion.current)setRefreshError(true);}
+  },[]);
+  useEffect(()=>{
+    if(!ready)return;
+    const versionState=refreshVersion;
+    const refresh=()=>{if(document.visibilityState==='visible')void refreshMatches();};
+    const timer=setInterval(refresh,30000);
+    window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);
+    return()=>{++versionState.current;clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};
+  },[ready,refreshMatches]);
+
   useEffect(() => {
     const syncSection = () => {
       const hash = window.location.hash.slice(1);
-      setSection(hash === "ratings" || hash.startsWith("review-") ? "ratings" :
-        hash === "account" || hash === "whatsapp" ? "account" : "deliveries");
+      setSection(dashboardSection(hash));
     };
     syncSection();
     window.addEventListener("hashchange", syncSection);
@@ -141,7 +160,8 @@ export default function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 sm:py-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {section!=='overview'&&<h1 className="sr-only">{section==='tracking'?trackingText.tracking:section==='deliveries'?trackingText.chats:section==='ratings'?inboxText.ratings:inboxText.account}</h1>}
+      <div className={`${section==='overview'?'flex':'hidden'} flex-wrap items-center justify-between gap-3`}>
         <div>
           <h1 className="flex items-center gap-2.5 font-display text-3xl font-bold tracking-tight text-forest md:text-4xl">
             Karibu, {session.name.split(" ")[0]}
@@ -190,25 +210,32 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <nav aria-label={inboxText.dashboardSections} className="mb-4 mt-5 flex gap-1 overflow-x-auto border-b border-line">
-        {(["deliveries", "ratings", "account"] as const).map((item) => <a key={item}
+      <nav aria-label={inboxText.dashboardSections} className="mb-4 hidden gap-1 overflow-x-auto border-b border-line xl:flex">
+        {(["overview", "deliveries", "tracking"] as const).map((item) => <a key={item}
           href={`#${item}`} aria-current={section === item ? "page" : undefined}
           onClick={() => setSection(item)}
           className={`min-h-11 shrink-0 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold ${section === item ? "border-forest text-forest" : "border-transparent text-muted hover:text-forest"}`}>
-          {inboxText[item]}
+          {item === "overview" ? trackingText.overview : item === "deliveries" ? trackingText.chats : trackingText.tracking}
         </a>)}
-        <Link href="/dashboard/listings" className="min-h-11 shrink-0 whitespace-nowrap px-4 py-2 text-sm font-semibold text-muted hover:text-forest">{inboxText.listings}</Link>
+
       </nav>
 
-      <section id="deliveries" hidden={section !== "deliveries"} className="scroll-mt-24" aria-label={inboxText.deliveries}>
-        {matches.some(m => m.status === "released") && <PlatformReviewInvitation key={session.userId} userId={session.userId} />}
+      {refreshError&&<p role="status" className="mb-3 text-sm text-danger">{trackingText.refreshError} <button type="button" className="underline" onClick={()=>void refreshMatches()}>{trackingText.refresh}</button></p>}
+      <section hidden={section !== 'overview'} aria-label={trackingText.overview}>
+        <p className="mb-4 text-muted">{trackingText.intro}</p>
+        <div className="mb-5 grid gap-3 sm:grid-cols-2">
+          <a href="#deliveries" className="card flex min-h-28 items-center gap-4 p-5 hover:border-leaf"><MessageSquare className="text-leaf" aria-hidden/><div className="flex-1"><h2 className="font-bold text-forest">{trackingText.chats}</h2><p className="mt-1 text-sm text-muted">{trackingText.chatHint}</p></div><ArrowRight size={18} aria-hidden/></a>
+          <a href="#tracking" className="card flex min-h-28 items-center gap-4 p-5 hover:border-leaf"><Package className="text-leaf" aria-hidden/><div className="flex-1"><h2 className="font-bold text-forest">{trackingText.tracking} <span className="ml-1 rounded-full bg-success-bg px-2 text-sm">{filterTrackedParcels(matches,'active').length}</span></h2><p className="mt-1 text-sm text-muted">{trackingText.trackingHint}</p></div><ArrowRight size={18} aria-hidden/></a>
+        </div>
         <NextSteps matches={matches} userId={session.userId} />
-        <DeliveryInbox matches={matches} myUserId={session.userId} active={section === "deliveries"}
-          onChanged={() => {
-            notifyAttentionChanged();
-            void fetchMyMatches().then(setMatches).catch(() => setLoadError(true));
-          }} />
+        <div className="mb-5 flex flex-wrap gap-3"><a href="#ratings" className="btn-ghost">{inboxText.ratings}</a><a href="#account" className="btn-ghost">{inboxText.account}</a><Link href="/dashboard/listings" className="btn-ghost">{inboxText.listings}</Link></div>
+        {matches.some(m => m.status === "released") && <PlatformReviewInvitation key={session.userId} userId={session.userId} />}
       </section>
+      <section id="deliveries" hidden={section !== "deliveries"} className="scroll-mt-24" aria-label={trackingText.chats}>
+        <DeliveryInbox matches={matches} myUserId={session.userId} active={section === "deliveries"}
+          onChanged={() => { notifyAttentionChanged(); void refreshMatches(); }} />
+      </section>
+      {section==='tracking'&&<section id="tracking" className="scroll-mt-24" aria-label={trackingText.tracking}><ParcelTracking matches={matches} initialFilter={typeof window!=='undefined'&&window.location.hash==='#in-transit'?'moving':'active'}/></section>}
 
       <div hidden={section !== "ratings"}>
         <RatingsFeedback key={session.userId} matches={matches} myUserId={session.userId} />

@@ -14,6 +14,7 @@ const uid = 'me', other = 'partner';
 const client = {
   rpc: async name => {
     if (name === 'my_delivery_report') return { data: identity, error: failures.identity ?? null };
+    if (name === 'my_parcel_tracking') return { data: [], error: null };
     if (name === 'match_counterparty') return { data: other };
     assert.equal(name, 'my_delivery_feedback');
     return { data: feedback, error: failures.feedback ?? null };

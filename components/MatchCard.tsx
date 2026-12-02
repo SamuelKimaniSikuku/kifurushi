@@ -14,7 +14,7 @@ import {
   TransitUpdate, MatchStatus, Message,
 } from "@/lib/types";
 import {
-  MatchDetail, deliverNow, fetchMatchWhatsapp, requestMatch, respondMatch, advanceMatch, cancelMatch,
+  MatchDetail, fetchMatchWhatsapp, requestMatch, respondMatch, advanceMatch, cancelMatch,
   generateDeliveryCode, confirmDelivery,
   fetchTransitUpdates, addTransitUpdate,
   fetchMessages, sendMessage,
@@ -26,7 +26,9 @@ import { reviewCopy } from "@/lib/locales/reviews";
 import { deliveryCopy } from "@/lib/locales/delivery";
 import DeliveryProblem from "@/components/DeliveryProblem";
 import DeliveryOffer from "@/components/DeliveryOffer";
-import DeliveryTimeline from "@/components/DeliveryTimeline";
+import ParcelJourney from '@/components/ParcelJourney';
+import { trackingCopy } from '@/lib/locales/tracking';
+import { trackingStage } from '@/lib/parcelTracking';
 import { deliveryPath, readDeliveryTarget, deliveryWhatsappHref, nextDeliveryAction } from "@/lib/deliveryReturn";
 import { deliveryReturnCopy } from "@/lib/locales/deliveryReturn";
 import MatchSafety from "@/components/MatchSafety";
@@ -191,6 +193,10 @@ export default function MatchCard({
   const returnText = deliveryReturnCopy[lang];
   const [linkState, setLinkState] = useState<"" | "copied" | "failed">("");
   const d = deliveryCopy[lang];
+  const trackingText = trackingCopy[lang];
+  const journeyStage = trackingStage(match);
+  const statusLabel = trackingText[journeyStage];
+  const reportedJourney = !!match.journey?.length;
   const requestAvailable = match.requestAvailability === "available";
   const unavailableRequest = match.status === "requested" &&
     (match.requestAvailability === "booked_elsewhere" || match.requestAvailability === "unavailable");
@@ -208,7 +214,10 @@ export default function MatchCard({
   }, [match.id]);
   const chooseView = (next: "messages" | "details") => {
     setView(next);
-    if (conversation) window.history.replaceState(null, "", `/dashboard${window.location.search}${deliveryPath(match.id, next).slice("/dashboard".length)}`);
+    if (conversation) {
+      window.history.replaceState(null, "", `/dashboard${window.location.search}${deliveryPath(match.id, next).slice("/dashboard".length)}`);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }
   };
   const chatPanelRef = useRef<HTMLDivElement>(null);
   const detailsPanelRef = useRef<HTMLDivElement>(null);
@@ -247,11 +256,11 @@ export default function MatchCard({
   const [confirmCapacity,setConfirmCapacity] = useState(false);
   const capacityToAccept = isTraveler && canRespond && requestAvailable && exceedsAvailableSpace
     ? capacityForAcceptance(match.tripSpaceKg,match.remainingKg,match.parcelWeightKg) : null;
-  const done = match.status === "released";
+  const done = match.status === "released" || match.trackingReceipt === "received";
   const ended = TERMINAL_NEGATIVE.includes(match.status);
   const inTransit = match.status === "picked_up" || match.status === "in_transit";
   const received = match.status === "delivered" || done;
-  const cancellable = ["requested", "accepted", "escrow_paid"].includes(match.status);
+  const cancellable = !done && !reportedJourney && ["requested", "accepted", "escrow_paid"].includes(match.status);
   const waitingDays = Math.floor(
     (Date.now() - new Date(match.updatedAt).getTime()) / 86400000
   );
@@ -431,8 +440,8 @@ export default function MatchCard({
           <h2 id={`conversation-heading-${match.id}`} tabIndex={-1} className="break-words font-body text-base font-semibold tracking-normal text-forest outline-none">{match.counterpartyName}</h2>
           <p className="mt-0.5 text-xs text-muted">{match.route} · {isTraveler ? d.sender : d.traveller}</p>
         </div>
-        <button type="button" onClick={() => chooseView("details")} className="max-w-[42%] rounded-lg bg-sand px-2 py-2 text-xs font-semibold text-forest" aria-label={`${inboxText.details}: ${d.status[match.status]}`}>
-          {match.receiptOutcome ? receiptCopy[lang][match.receiptOutcome] : unavailableRequest ? unavailableLabel : d.status[match.status]}
+        <button type="button" onClick={() => chooseView("details")} className="max-w-[42%] rounded-lg bg-sand px-2 py-2 text-xs font-semibold text-forest" aria-label={`${inboxText.details}: ${statusLabel}`}>
+          {match.receiptOutcome ? receiptCopy[lang][match.receiptOutcome] : unavailableRequest ? unavailableLabel : statusLabel}
         </button>
       </header> : <>
       <button
@@ -463,7 +472,7 @@ export default function MatchCard({
                   : "bg-warn-bg text-warn"
             }`}
           >
-            {match.receiptOutcome ? receiptCopy[lang][match.receiptOutcome] : unavailableRequest ? unavailableLabel : d.status[match.status]}
+            {match.receiptOutcome ? receiptCopy[lang][match.receiptOutcome] : unavailableRequest ? unavailableLabel : statusLabel}
           </span>
           <ChevronDown
             className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`}
@@ -481,8 +490,11 @@ export default function MatchCard({
 
       <MatchSafety match={match} myUserId={myUserId} onChanged={onChanged} onReady={setInspectionReady} onMessage={() => { chooseView("messages"); document.getElementById(`messages-tab-${match.id}`)?.focus({ preventScroll: true }); }}>
       {({ inspection, parcelDetails, refusal, progress }) => <>
-      <DeliveryOffer key={match.id} match={match} myUserId={myUserId}
-        paused={reportHold || !!match.receiptOutcome || !!progress?.refused}
+      {activeView==='details'&&conversation&&<a href="/dashboard#tracking" className="mx-4 mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-forest underline"><ArrowLeft size={16} aria-hidden/>{trackingText.back}</a>}
+      <details key={activeView} open={activeView==='messages'||match.status==='requested'} className="shrink-0">
+      <summary className={activeView==='messages'||match.status==='requested'?'hidden':'cursor-pointer border-b border-line px-4 py-3 text-sm font-semibold text-forest'}>{trackingText.bookings}</summary>
+      <DeliveryOffer compact={conversation && activeView==='messages'} key={match.id} match={match} myUserId={myUserId}
+        paused={done || reportHold || !!match.trackingReceipt || !!match.receiptOutcome || !!progress?.refused}
         refreshKey={messages[messages.length - 1]?.id ?? ""}
         action={nextDeliveryAction(match, myUserId, progress, reportHold)}
         actionHref={match.canReview && (done || match.receiptOutcome) && !reportHold ? `#review-${match.id}` : deliveryPath(match.id)}
@@ -491,6 +503,7 @@ export default function MatchCard({
         onHandoverReady={() => chooseView("details")}
         whatsappUrl={waNumber && !ended && !done ? deliveryWhatsappHref(waNumber, match.id, lang) : undefined}
         onChanged={() => { reloadMessages(); onChanged(); }} />
+      </details>
       {match.purchaseMode==='online_purchase' && !match.travelerVerified && ['requested','accepted','escrow_paid'].includes(match.status) && <div className="mx-4 my-2"><ShoppingVerificationNotice traveller={isTraveler} /></div>}
       {match.purchaseMode==='online_purchase' && activeView!=='details' && <button type="button" className="mx-4 my-2 min-h-11 rounded-lg bg-success-bg px-3 text-left text-sm font-semibold text-forest" onClick={()=>chooseView('details')}>{shoppingCopy[lang].title} · {shoppingCopy[lang].details} →</button>}
       {actionError && <p role="alert" className="mx-4 my-2 text-sm text-danger">{actionError}</p>}
@@ -542,16 +555,16 @@ export default function MatchCard({
         {reviewCopy[lang].reviewLink}
       </a>}
 
-      {!ended && !unavailableRequest && !match.receiptOutcome && <DeliveryTimeline status={match.status} />}
+      {!ended && !unavailableRequest && match.status!=='requested' && <ParcelJourney match={match} held={reportHold||!!match.journeyHeld||!!progress?.refused} onChanged={onChanged}/>}
 
       {deliveryStatus}
       {match.purchaseMode==='online_purchase' && <ShoppingBooking key={match.id} match={match} held={reportHold} onChanged={()=>{reloadMessages();onChanged();}}/>}
 
-      {isTraveler && !ended && !done && <TripCapacity key={match.tripId} tripId={match.tripId} totalKg={match.tripSpaceKg} remainingKg={match.remainingKg} onChanged={onChanged} showBookings />}
 
-      {!match.receiptOutcome && !reportHold && (inspection || (!done && !ended && (match.status !== "accepted" || match.parcelWeightKg == null))) && <div className="space-y-3 rounded-xl bg-sand p-4">
+
+      {!done && !match.trackingReceipt && !match.receiptOutcome && !reportHold && (inspection || (!done && !ended && (match.status !== "accepted" || match.parcelWeightKg == null))) && <div className="space-y-3 rounded-xl bg-sand p-4">
       <h3 className="text-sm font-semibold text-forest">{d.nextStep}</h3>
-      {inspection}
+      {inspection&&<details open={!reportedJourney}><summary className="cursor-pointer text-sm font-semibold text-forest">{trackingText.checks}</summary><div className="mt-3">{inspection}</div></details>}
 
       {/* Role-aware actions */}
       {!done && !ended && (
@@ -607,21 +620,7 @@ export default function MatchCard({
           )}
 
 
-          {match.status === "escrow_paid" && isTraveler && inspectionReady && !reportHold && (
-            <button className="btn-primary min-h-11" disabled={busy}
-              onClick={() => act(() => advanceMatch(match.id), "Could not update — try again.")}>
-              {d.collect}
-            </button>
-          )}
-
-          {inTransit && !isTraveler && <p className="text-sm text-muted">{d.withTraveller(match.counterpartyName)}</p>}
-
-          {inTransit && isTraveler && !reportHold && (
-            <button className="btn-primary min-h-11" disabled={busy}
-              onClick={() => act(() => deliverNow(match.id), "Could not update — try again.")}>
-              {d.delivered}
-            </button>
-          )}
+          {match.status==='escrow_paid' && inspectionReady && isTraveler && !reportHold && <button type="button" className="btn-ghost min-h-11" disabled={busy} onClick={()=>act(()=>advanceMatch(match.id),"Could not update — try again.")}>{trackingText.confirmChecks}</button>}
 
           {match.status === "delivered" && !reportHold &&
             (isTraveler ? (
@@ -662,6 +661,7 @@ export default function MatchCard({
       </div>}
 
       {parcelDetails}
+      {isTraveler && !ended && !done && <details className="rounded-xl border border-line p-3"><summary className="cursor-pointer text-sm font-semibold text-forest">{trackingText.capacity}</summary><div className="mt-3"><TripCapacity key={match.tripId} tripId={match.tripId} totalKg={match.tripSpaceKg} remainingKg={match.remainingKg} onChanged={onChanged} showBookings/></div></details>}
       <div className="rounded-xl border border-line p-3 text-sm">
         <p className="text-muted">{returnText.returnHint}</p>
         <button type="button" className="mt-1 inline-flex min-h-11 items-center gap-2 font-semibold text-forest underline" onClick={async () => {
@@ -759,8 +759,7 @@ export default function MatchCard({
             <summary className="cursor-pointer py-3 font-semibold text-forest">{d.more}</summary>
             <div className="mt-1 flex flex-wrap gap-3">
               {!waNumber && cancellable && match.status !== "requested" && <a href="#whatsapp" className="inline-flex min-h-11 items-center text-forest underline">{d.addWhatsapp}</a>}
-              {isTraveler && match.status === "picked_up" && <button className="btn-ghost min-h-11" disabled={busy}
-                onClick={() => act(() => advanceMatch(match.id), "Could not update — try again.")}>Mark in transit</button>}
+
               {cancellable && <button className="btn-ghost min-h-11 text-xs" disabled={busy}
                 onClick={() => act(() => cancelMatch(match.id), "Could not cancel — try again.")}>Cancel this match</button>}
             </div>

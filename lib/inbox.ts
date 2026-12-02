@@ -5,7 +5,8 @@ export type InboxFilter = "active" | "unread" | "history";
 export type ConversationSummary = { lastMessage?: Message; unread: number };
 
 export function isHistory(match: MatchDetail): boolean {
-  return ["released", "cancelled", "declined"].includes(match.status) ||
+  return ((match.trackingReceipt ?? match.receiptOutcome) === "received" && !match.journeyHeld) ||
+    ["released", "cancelled", "declined"].includes(match.status) ||
     (match.status === "requested" && ["booked_elsewhere", "unavailable"].includes(match.requestAvailability ?? ""));
 }
 
