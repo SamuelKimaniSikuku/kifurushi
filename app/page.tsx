@@ -12,6 +12,7 @@ import RouteSearch from "@/components/RouteSearch";
 import UpcomingTravellers from "@/components/UpcomingTravellers";
 import ShoppingGuide from "@/components/ShoppingGuide";
 import SavingsBanner from "@/components/SavingsBanner";
+import CustomerTestimonial from "@/components/CustomerTestimonial";
 
 // These are navigation shortcuts, not claims about availability or prices.
 const corridors = [["FR", "KE"], ["GB", "NG"], ["FR", "SN"], ["US", "KE"], ["AE", "EG"], ["DE", "GH"], ["CA", "ET"], ["ZA", "GB"]];
@@ -76,6 +77,8 @@ export default function Home() {
       </section>
 
       <HowToStart />
+
+      <div className="mx-auto max-w-6xl px-4 pt-8 md:pt-12"><CustomerTestimonial /></div>
 
       <section className="mx-auto grid max-w-6xl gap-10 px-4 py-14 md:grid-cols-[0.85fr_1fr] md:gap-16 md:py-20">
         <div>
