@@ -1,4 +1,6 @@
 "use client";
+import ShoppingVerificationNotice from './ShoppingVerificationNotice';
+import { isShoppingVerificationError } from '@/lib/shopping';
 import ShoppingBooking from "./ShoppingBooking";
 import { shoppingCopy } from "@/lib/locales/shopping";
 
@@ -357,13 +359,13 @@ export default function MatchCard({
       try {
         await fn();
         onChanged();
-      } catch {
-        setActionError(fallbackMessage);
+      } catch (error) {
+        setActionError(isShoppingVerificationError(error) ? shoppingCopy[lang].verificationRequired : fallbackMessage);
       } finally {
         setBusy(false);
       }
     },
-    [busy, onChanged]
+    [busy, onChanged, lang]
   );
 
   async function postUpdate(e: React.FormEvent) {
@@ -485,10 +487,11 @@ export default function MatchCard({
         action={nextDeliveryAction(match, myUserId, progress, reportHold)}
         actionHref={match.canReview && (done || match.receiptOutcome) && !reportHold ? `#review-${match.id}` : deliveryPath(match.id)}
         onAccept={() => capacityToAccept != null ? setConfirmCapacity(true) : act(() => respondMatch(match.id, true), weightText.acceptError)}
-        acceptDisabled={busy || !requestAvailable || (exceedsAvailableSpace && capacityToAccept == null)}
+        acceptDisabled={(match.purchaseMode === 'online_purchase' && !match.travelerVerified) || busy || !requestAvailable || (exceedsAvailableSpace && capacityToAccept == null)}
         onHandoverReady={() => chooseView("details")}
         whatsappUrl={waNumber && !ended && !done ? deliveryWhatsappHref(waNumber, match.id, lang) : undefined}
         onChanged={() => { reloadMessages(); onChanged(); }} />
+      {match.purchaseMode==='online_purchase' && !match.travelerVerified && ['requested','accepted','escrow_paid'].includes(match.status) && <div className="mx-4 my-2"><ShoppingVerificationNotice traveller={isTraveler} /></div>}
       {match.purchaseMode==='online_purchase' && activeView!=='details' && <button type="button" className="mx-4 my-2 min-h-11 rounded-lg bg-success-bg px-3 text-left text-sm font-semibold text-forest" onClick={()=>chooseView('details')}>{shoppingCopy[lang].title} · {shoppingCopy[lang].details} →</button>}
       {actionError && <p role="alert" className="mx-4 my-2 text-sm text-danger">{actionError}</p>}
       {confirmCapacity && capacityToAccept != null && <AcceptWithCapacity match={match} minimum={capacityToAccept} onClose={()=>setConfirmCapacity(false)} onAccepted={()=>{setConfirmCapacity(false);onChanged();}}/>}

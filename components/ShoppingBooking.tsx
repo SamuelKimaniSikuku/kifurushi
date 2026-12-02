@@ -23,7 +23,7 @@ export default function ShoppingBooking({match,held,onChanged}:{match:MatchDetai
  useEffect(()=>{void load();const timer=setInterval(()=>{if(document.visibilityState==='visible')void load();},30000);return()=>clearInterval(timer);},[load]);
  if(!visible)return null;
  const today=new Date().toISOString().slice(0,10),late=!!order&&order.receive_by<today;
- const writable=!held&&['accepted','escrow_paid'].includes(match.status);
+ const writable=match.travelerVerified===true&&!held&&['accepted','escrow_paid'].includes(match.status);
  const date=(v:string)=>new Date(v+'T12:00:00').toLocaleDateString(lang,{day:'numeric',month:'short',year:'numeric'});
  function start(action:typeof editing){setEditing(action);setAddress(order?.receiving_address??'');setExpected(order?.expected_date??'');setTracking(order?.tracking_reference??'');setError('');}
  async function submit(e:React.FormEvent){

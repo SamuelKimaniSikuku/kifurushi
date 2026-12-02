@@ -10,7 +10,7 @@ require.extensions['.ts'] = (module, filename) => {
 const { filterUpcomingTrips, laterDepartures } = require('../lib/tripDiscovery.ts');
 const { enExperience, frExperience, swExperience } = require('../lib/locales/experience.ts');
 const filters = { from: 'FR', to: 'KE', date: '', month: '2026-12', sort: 'date' };
-const trip = (id, departDate, other = {}) => ({ id, departDate, fromCountry: 'FR', toCountry: 'KE', remainingKg: 5, pricePerKg: 10, ...other });
+const trip = (id, departDate, other = {}) => ({ id, departDate, fromCountry: 'FR', toCountry: 'KE', remainingKg: 5, pricePerKg: 10, travelerVerified: true, ...other });
 const rows = [
   trip('jan', '2027-01-01'), trip('dec-last', '2026-12-31', { pricePerKg: 8 }),
   trip('nov-last', '2026-11-30'), trip('dec-first', '2026-12-01'),
@@ -49,6 +49,7 @@ test('all supported languages include month controls and empty-state recovery', 
 test('online purchases require opt-in and an open receiving deadline, without hiding full trips', () => {
   const rows = [
     trip('regular', '2026-12-10'),
+    trip('unverified', '2026-12-10', { travelerVerified: false, acceptsShopping: true, shoppingReceiveBy: '2026-12-09' }),
     trip('opted-out', '2026-12-10', { acceptsShopping: false, shoppingReceiveBy: '2026-12-09' }),
     trip('missing-deadline', '2026-12-10', { acceptsShopping: true }),
     trip('expired', '2026-12-10', { acceptsShopping: true, shoppingReceiveBy: '2026-11-30' }),
@@ -59,6 +60,6 @@ test('online purchases require opt-in and an open receiving deadline, without hi
   ];
   const selected = { ...filters, shoppingOnly: true, sort: 'price' };
   assert.deepEqual(ids(filterUpcomingTrips(rows, selected, '2026-12-01')), ['deadline-today', 'full']);
-  assert.equal(filterUpcomingTrips(rows, { ...selected, shoppingOnly: false }, '2026-12-01').length, 6);
+  assert.equal(filterUpcomingTrips(rows, { ...selected, shoppingOnly: false }, '2026-12-01').length, 7);
   assert.deepEqual(ids(laterDepartures(rows, 'FR', 'KE', '2026-12-10', '2026-12-01', true)), ['full', 'next-month']);
 });

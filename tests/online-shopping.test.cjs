@@ -18,8 +18,14 @@ test('only opted-in travellers before their deadline match an online purchase; n
  const t={travelerId:'t',fromCountry:'FR',toCountry:'KE',fromCity:'Paris',toCity:'Nairobi',departDate:'2027-01-15',categoriesAccepted:['books'],remainingKg:0};
  assert.equal(acceptsShopping(t,p,'2027-01-01'),false);
  assert.equal(fittingTrips(p,[t],'2027-01-01').length,0);
- const opted={...t,acceptsShopping:true,shoppingReceiveBy:'2027-01-10'};
+ const opted={...t,travelerVerified:true,acceptsShopping:true,shoppingReceiveBy:'2027-01-10'};
  assert.equal(fittingTrips(p,[opted],'2027-01-01').length,1);
+ for(const travelerVerified of [false,undefined]) {
+  const unverified={...opted,travelerVerified};
+  assert.equal(fittingTrips(p,[unverified],'2027-01-01').length,0);
+  assert.equal(fittingParcels(unverified,[p],'2027-01-01').length,0);
+  assert.equal(fittingTrips({...p,purchaseMode:'parcel'},[unverified],'2027-01-01').length,1);
+ }
  assert.equal(fittingParcels(opted,[p],'2027-01-01').length,1);
  assert.equal(fittingTrips(p,[opted],'2027-01-11').length,0);
  assert.equal(fittingTrips({...p,purchaseMode:'parcel'},[t],'2027-01-01').length,1);
@@ -48,11 +54,19 @@ test('posting choices and opt-in are accessible and translated in every supporte
 });
 
 const {acceptsOnlinePurchase}=require('../supabase/functions/_shared/shopping.ts');
-test('email matching excludes travellers who cannot receive shop deliveries',()=>{for(const t of [{},{accepts_shopping:false},{accepts_shopping:true,shopping_receive_by:'2027-01-01'}])assert.equal(acceptsOnlinePurchase(t,{purchase_mode:'online_purchase'},'2027-01-02'),false);assert.equal(acceptsOnlinePurchase({accepts_shopping:true,shopping_receive_by:'2027-01-03'},{purchase_mode:'online_purchase'},'2027-01-02'),true);assert.equal(acceptsOnlinePurchase({},{},'2027-01-02'),true);});
+test('email matching excludes travellers who cannot receive shop deliveries',()=>{for(const t of [{},{accepts_shopping:false},{accepts_shopping:true,shopping_receive_by:'2027-01-01'}])assert.equal(acceptsOnlinePurchase(t,{purchase_mode:'online_purchase'},'2027-01-02'),false);assert.equal(acceptsOnlinePurchase({accepts_shopping:true,shopping_receive_by:'2027-01-03',profile:{id_verified:true}},{purchase_mode:'online_purchase'},'2027-01-02'),true);assert.equal(acceptsOnlinePurchase({},{},'2027-01-02'),true);});
 
 test('online quantity is visible and required while partial trip dates do not crash the form',()=>{
  const Fields=require('../components/ParcelContentsFields.tsx').default;
  const html=renderToStaticMarkup(React.createElement(Fields,{compact:true,itemCountRequired:true,categories:[],onCategories(){},description:'Book',onDescription(){},itemCount:'',packageType:'not_sure',onDetails(){}}));
  assert.match(html,/Number of items/);assert.match(html,/aria-required="true"/);assert.match(html,/<details open/);
  assert.doesNotThrow(()=>renderToStaticMarkup(React.createElement(ShoppingTripFields,{enabled:true,date:'',departDate:'invalid',onEnabled(){},onDate(){}})));
+});
+
+test('online purchase notice offers identity verification without claiming email verification is enough',()=>{
+ const Notice=require('../components/ShoppingVerificationNotice.tsx').default;
+ const traveller=renderToStaticMarkup(React.createElement(Notice));
+ assert.match(traveller,/identity-verified/);assert.match(traveller,/href="\/verify"/);assert.match(traveller,/Get verified/);
+ const buyer=renderToStaticMarkup(React.createElement(Notice,{traveller:false}));
+ assert.match(buyer,/Please wait before buying/);assert.doesNotMatch(buyer,/href="\/verify"/);
 });

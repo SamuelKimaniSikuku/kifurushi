@@ -296,6 +296,16 @@ export async function fetchFittingTrips(
     .slice(0, 3);
 }
 
+/** Server-controlled ID status; never infer verification from auth metadata. */
+export async function fetchMyIdentityVerified(): Promise<boolean> {
+  const { data: auth, error: authError } = await supabase.auth.getSession();
+  if (authError) throw authError;
+  if (!auth.session?.user.id) return false;
+  const { data, error } = await supabase.from('profiles').select('id_verified').eq('id', auth.session.user.id).maybeSingle();
+  if (error) throw error;
+  return data?.id_verified === true;
+}
+
 /** The parcels already waiting for whoever posts a trip on this route. */
 export async function fetchWaitingParcels(
   fromCountry: string,
@@ -304,6 +314,7 @@ export async function fetchWaitingParcels(
   categories?: ParcelCategory[],
   shopping?: {acceptsShopping:boolean;shoppingReceiveBy:string}
 ): Promise<ParcelRequest[]> {
+  const travelerVerified = shopping?.acceptsShopping ? await fetchMyIdentityVerified() : false;
   const { data: auth } = await supabase.auth.getSession();
   const uid = auth.session?.user.id;
   const floor = departDate || new Date().toISOString().slice(0, 10);
@@ -320,7 +331,7 @@ export async function fetchWaitingParcels(
   if (error) return [];
   return ((data ?? []) as unknown as ParcelRow[])
     .map(mapParcel)
-    .filter((p) => p.senderId !== uid && acceptsShopping(shopping??{},p) && (!categories || acceptsContents(categories,p.categories)))
+    .filter((p) => p.senderId !== uid && acceptsShopping({...shopping,travelerVerified},p) && (!categories || acceptsContents(categories,p.categories)))
     .slice(0, 3);
 }
 
@@ -355,6 +366,7 @@ export async function fitForTrip(
   categories?: ParcelCategory[],
   shopping?: {acceptsShopping:boolean;shoppingReceiveBy:string}
 ): Promise<CorridorFit> {
+  const travelerVerified = shopping?.acceptsShopping ? await fetchMyIdentityVerified() : false;
   const today = new Date().toISOString().slice(0, 10);
   const { data, error } = await supabase
     .from("parcels")
@@ -365,7 +377,7 @@ export async function fitForTrip(
     .gte("needed_by", today);
   if (error) throw error;
 
-  const dates = (data ?? []).filter(r => acceptsShopping(shopping??{},{purchaseMode:r.purchase_mode}) && (!categories || acceptsContents(categories,r.categories))).map((r) => r.needed_by as string);
+  const dates = (data ?? []).filter(r => acceptsShopping({...shopping,travelerVerified},{purchaseMode:r.purchase_mode}) && (!categories || acceptsContents(categories,r.categories))).map((r) => r.needed_by as string);
   const fits = dates.filter((d) => d >= departDate);
   const missed = dates.filter((d) => d < departDate);
   return {
@@ -567,6 +579,7 @@ export interface MyListing {
   /** parcels: weight_kg · trips: remaining_kg */
   kg: number | null;
   categories: ParcelCategory[];
+  travelerVerified?: boolean;
   acceptsShopping?: boolean; shoppingReceiveBy?: string | null; purchaseMode?: 'parcel' | 'online_purchase';
 }
 
@@ -617,7 +630,8 @@ export async function fetchMyOpenTrips(): Promise<MyListing[]> {
     .eq("status", "open")
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return mapListing(data ?? []);
+  const travelerVerified = await fetchMyIdentityVerified();
+  return mapListing(data ?? []).map(trip => ({...trip, travelerVerified}));
 }
 
 // ---------------------------------------------------------------------------
@@ -644,6 +658,7 @@ export interface MatchDetail {
   requestAvailability?: "available" | "booked_elsewhere" | "unavailable" | "unknown";
   purchaseMode?: 'parcel' | 'online_purchase';
   productUrl?: string | null;
+  travelerVerified?: boolean;
   canReview?: boolean;
   canReportReceipt?: boolean;
   receiptOutcome?: "received" | "missing_items" | "not_received" | null;
@@ -674,7 +689,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
     .select(
       `id, trip_id, parcel_id, requester_id, status, updated_at, code_hash,
        trip:trips!matches_trip_id_fkey(from_city, to_city, traveler_id, space_kg, remaining_kg,
-         profile:profiles!trips_traveler_id_fkey(id, full_name)),
+         profile:profiles!trips_traveler_id_fkey(id, full_name, id_verified)),
        parcel:parcels!matches_parcel_id_fkey(sender_id, weight_kg, purchase_mode, product_url,
          profile:profiles!parcels_sender_id_fkey(id, full_name))`
     )
@@ -695,13 +710,13 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
       traveler_id: string;
       remaining_kg: number;
       space_kg?: number | null;
-      profile: { id: string; full_name: string } | null;
+      profile: { id: string; full_name: string; id_verified?: boolean } | null;
     } | null;
     parcel: {
       sender_id: string;
       weight_kg: number | null;
       purchase_mode?: 'parcel' | 'online_purchase'; product_url?: string | null;
-      profile: { id: string; full_name: string } | null;
+      profile: { id: string; full_name: string; id_verified?: boolean } | null;
     } | null;
   }
 
@@ -723,6 +738,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
       counterpartyName: counterProfile?.full_name ?? "your match partner",
       route: trip ? `${trip.from_city} → ${trip.to_city}` : "Delivery",
       hasCode: !!row.code_hash,
+      travelerVerified: trip?.profile?.id_verified === true,
       purchaseMode: parcel?.purchase_mode ?? 'parcel' as const, productUrl: parcel?.product_url ?? null,
       parcelWeightKg: parcel?.weight_kg == null ? null : Number(parcel.weight_kg),
       remainingKg: trip?.remaining_kg == null ? null : Number(trip.remaining_kg),
@@ -767,6 +783,12 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
   const {data:shopping,error:shoppingError}=await supabase.from('shopping_orders').select('match_id,product_url');
   if(shoppingError) throw shoppingError;
   const shoppingProducts=new Map((shopping??[]).map(o=>[o.match_id,o.product_url]));
+  // Participant-scoped identity status still works when a trip is hidden or closed.
+  await Promise.all(details.filter(d => d.purchaseMode === 'online_purchase' || shoppingProducts.has(d.id)).map(async d => {
+    const { data: report, error } = await supabase.rpc('my_delivery_report', { p_match: d.id });
+    if (error) throw error;
+    d.travelerVerified = (d.role === 'traveler' ? report?.my_verified : report?.partner_verified) === true;
+  }));
   return details.map((d) => {
     const state = states.get(d.id);
     if(shoppingProducts.has(d.id)){d.purchaseMode='online_purchase';d.productUrl=shoppingProducts.get(d.id)??d.productUrl;}
