@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, ShoppingBag } from 'lucide-react';
 import { useLang } from '@/lib/i18n';
 import { shoppingGuideCopy } from '@/lib/locales/shoppingGuide';
+import { ShoppingVerificationExplanation } from './ShoppingVerificationNotice';
 
 export function ShoppingSteps({ columns = false }: { columns?: boolean }) {
   const { lang } = useLang();
@@ -35,6 +36,7 @@ export default function ShoppingGuide({ columns = false }: { columns?: boolean }
       <h2 id="shopping-guide-title" className="mt-3 text-2xl font-bold leading-tight text-forest sm:text-3xl">{s.headline}</h2>
       <p className="mt-2 text-muted">{s.intro}</p>
       <div className="mt-6"><ShoppingSteps columns={columns} /></div>
+      <ShoppingVerificationExplanation />
       <div className="mt-6 flex flex-col gap-4 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-sm leading-relaxed text-muted"><p>{s.handover}</p><p className="mt-1">{s.payment}</p></div>
         <Link href="/post/parcel?mode=shopping" className="btn-accent shrink-0">{s.cta}<ArrowRight size={17} aria-hidden /></Link>
