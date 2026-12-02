@@ -41,3 +41,12 @@ test('confirmed receipts move both parties to history, unresolved holds stay act
  assert.equal(isHistory({...base,trackingReceipt:'received',journeyHeld:true}),false);
  assert.equal(isHistory({...base,journey:[{stage:'arrived'}]}),false);
 });
+
+test('closed and pending requests never become active parcels because of an old safety hold',()=>{
+ const matches=['cancelled','declined','requested'].map(status=>({...base,status,journeyHeld:true}));
+ assert.equal(trackingStage(matches[0]),'closed');
+ assert.equal(trackingStage(matches[1]),'closed');
+ assert.equal(trackingStage(matches[2]),'requested');
+ assert.deepEqual(filterTrackedParcels(matches,'active'),[]);
+ assert.deepEqual(filterTrackedParcels(matches,'moving'),[]);
+});

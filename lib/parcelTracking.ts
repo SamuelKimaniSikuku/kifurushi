@@ -4,11 +4,11 @@ export type JourneyReport = { stage: JourneyStage; createdAt: string };
 export type TrackingStage = 'requested' | 'accepted' | JourneyStage | 'delivered' | 'closed' | 'problem';
 const moving: JourneyStage[] = ['collected', 'in_transit', 'arrived'];
 export function trackingStage(m: Pick<MatchDetail, 'status' | 'receiptOutcome' | 'journey' | 'trackingReceipt' | 'journeyHeld'>): TrackingStage {
+  if (m.status === 'cancelled' || m.status === 'declined') return 'closed';
+  if (m.status === 'requested') return 'requested';
   const receipt = m.trackingReceipt ?? m.receiptOutcome;
   if (m.journeyHeld || m.status === 'disputed' || receipt === 'missing_items' || receipt === 'not_received') return 'problem';
   if (receipt === 'received' || m.status === 'released') return 'delivered';
-  if (m.status === 'cancelled' || m.status === 'declined') return 'closed';
-  if (m.status === 'requested') return 'requested';
   const official = m.status === 'delivered' ? 2 : m.status === 'in_transit' ? 1 : m.status === 'picked_up' ? 0 : -1;
   const reported = Math.max(-1, ...(m.journey ?? []).map(r => moving.indexOf(r.stage)));
   return moving[Math.max(official, reported)] ?? 'accepted';
