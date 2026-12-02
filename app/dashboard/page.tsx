@@ -224,11 +224,11 @@ export default function DashboardPage() {
       <section hidden={section !== 'overview'} aria-label={trackingText.overview}>
         <p className="mb-4 text-muted">{trackingText.intro}</p>
         <div className="mb-5 grid gap-3 sm:grid-cols-2">
-          <Link href="#deliveries" className="card flex min-h-28 items-center gap-4 p-5 hover:border-leaf"><MessageSquare className="text-leaf" aria-hidden/><div className="flex-1"><h2 className="font-bold text-forest">{trackingText.chats}</h2><p className="mt-1 text-sm text-muted">{trackingText.chatHint}</p></div><ArrowRight size={18} aria-hidden/></Link>
-          <Link href="#tracking" className="card flex min-h-28 items-center gap-4 p-5 hover:border-leaf"><Package className="text-leaf" aria-hidden/><div className="flex-1"><h2 className="font-bold text-forest">{trackingText.tracking} <span className="ml-1 rounded-full bg-success-bg px-2 text-sm">{filterTrackedParcels(matches,'active').length}</span></h2><p className="mt-1 text-sm text-muted">{trackingText.trackingHint}</p></div><ArrowRight size={18} aria-hidden/></Link>
+          <a href="#deliveries" className="card flex min-h-28 items-center gap-4 p-5 hover:border-leaf"><MessageSquare className="text-leaf" aria-hidden/><div className="flex-1"><h2 className="font-bold text-forest">{trackingText.chats}</h2><p className="mt-1 text-sm text-muted">{trackingText.chatHint}</p></div><ArrowRight size={18} aria-hidden/></a>
+          <a href="#tracking" className="card flex min-h-28 items-center gap-4 p-5 hover:border-leaf"><Package className="text-leaf" aria-hidden/><div className="flex-1"><h2 className="font-bold text-forest">{trackingText.tracking} <span className="ml-1 rounded-full bg-success-bg px-2 text-sm">{filterTrackedParcels(matches,'active').length}</span></h2><p className="mt-1 text-sm text-muted">{trackingText.trackingHint}</p></div><ArrowRight size={18} aria-hidden/></a>
         </div>
         <NextSteps matches={matches} userId={session.userId} />
-        <div className="mb-5 flex flex-wrap gap-3"><Link href="#ratings" className="btn-ghost">{inboxText.ratings}</Link><Link href="#account" className="btn-ghost">{inboxText.account}</Link><Link href="/dashboard/listings" className="btn-ghost">{inboxText.listings}</Link></div>
+        <div className="mb-5 flex flex-wrap gap-3"><a href="#ratings" className="btn-ghost">{inboxText.ratings}</a><a href="#account" className="btn-ghost">{inboxText.account}</a><Link href="/dashboard/listings" className="btn-ghost">{inboxText.listings}</Link></div>
         {matches.some(m => m.status === "released") && <PlatformReviewInvitation key={session.userId} userId={session.userId} />}
       </section>
       <section id="deliveries" hidden={section !== "deliveries"} className="scroll-mt-24" aria-label={trackingText.chats}>

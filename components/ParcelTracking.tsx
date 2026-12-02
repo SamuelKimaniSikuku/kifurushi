@@ -1,6 +1,5 @@
 "use client";
 import { useState } from 'react';
-import Link from 'next/link';
 import { MessageSquare, Package, ArrowRight } from 'lucide-react';
 import type { MatchDetail } from '@/lib/db';
 import { useLang } from '@/lib/i18n';
@@ -22,8 +21,8 @@ export default function ParcelTracking({matches,initialFilter='active'}:{matches
    <p className="text-sm text-muted">{m.role==='traveler'?s.carrying:s.sending} <span className="font-medium text-ink">{m.counterpartyName}</span></p>
    {!['problem','closed'].includes(trackingStage(m))&&<ParcelProgress match={m}/>}
    {!!m.journey?.length&&<p className="text-xs text-muted">{s.reported} · {new Date(m.journey.at(-1)!.createdAt).toLocaleString(lang,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</p>}
-   <div className="mt-auto flex flex-wrap gap-2"><Link href={deliveryPath(m.id)} className="btn-primary min-h-11 text-sm">{s.track}<ArrowRight size={16} aria-hidden/></Link><Link href={deliveryPath(m.id,'messages')} className="btn-ghost min-h-11 text-sm"><MessageSquare size={16} aria-hidden/>{s.openChat}</Link></div>
+   <div className="mt-auto flex flex-wrap gap-2"><a href={deliveryPath(m.id)} className="btn-primary min-h-11 text-sm">{s.track}<ArrowRight size={16} aria-hidden/></a><a href={deliveryPath(m.id,'messages')} className="btn-ghost min-h-11 text-sm"><MessageSquare size={16} aria-hidden/>{s.openChat}</a></div>
   </article>)}</div>
-  {!parcels.length&&<div className="card p-8 text-center"><Package size={28} className="mx-auto mb-3 text-leaf" aria-hidden/><p className="font-semibold text-forest">{s.empty}</p><p className="mt-2 text-sm text-muted">{s.emptyHint}</p><Link href="/dashboard#deliveries" className="btn-primary mt-4">{s.chats}</Link></div>}
+  {!parcels.length&&<div className="card p-8 text-center"><Package size={28} className="mx-auto mb-3 text-leaf" aria-hidden/><p className="font-semibold text-forest">{s.empty}</p><p className="mt-2 text-sm text-muted">{s.emptyHint}</p><a href="/dashboard#deliveries" className="btn-primary mt-4">{s.chats}</a></div>}
  </div>;
 }

@@ -250,7 +250,7 @@ export default function Nav() {
           />
           <span aria-hidden className="h-5 w-px bg-line" />
           {(session ? accountLinks.slice(1) : plainLinks).map((l) => (
-            <Link
+            <a
               key={l.href}
               href={l.href}
               aria-current={pathname === l.href ? "page" : undefined}
@@ -261,14 +261,14 @@ export default function Nav() {
               }`}
             >
               {l.label}
-            </Link>
+            </a>
           ))}
         </nav>
 
         <div className="hidden shrink-0 items-center gap-2 xl:flex">
           <LanguageSwitcher />
           {session ? (
-            <Link href="/dashboard#overview" title={unreadChats > 0 ? t.nav.unreadChats(unreadChats) : undefined} className="btn-primary relative whitespace-nowrap">
+            <a href="/dashboard#overview" title={unreadChats > 0 ? t.nav.unreadChats(unreadChats) : undefined} className="btn-primary relative whitespace-nowrap">
               {t.nav.dashboard}
               {unreadChats > 0 && (
                 <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-[20px] place-items-center rounded-full bg-clay px-1 text-[11px] font-bold text-white ring-2 ring-white">
@@ -276,7 +276,7 @@ export default function Nav() {
                   <span className="sr-only"> {t.nav.unreadChats(unreadChats)}</span>
                 </span>
               )}
-            </Link>
+            </a>
           ) : (
             <Link href="/auth?mode=signin" className="btn-primary whitespace-nowrap">
               {t.nav.signIn}
@@ -301,7 +301,7 @@ export default function Nav() {
         </button>
       </div>
 
-      {session&&<nav aria-label={trackingText.overview} className="grid grid-cols-3 border-t border-line bg-white px-2 xl:hidden">{accountLinks.map(l=><Link key={l.section} href={l.href} aria-current={pathname==='/dashboard'&&dashboardTab===l.section?'page':undefined} className={`flex min-h-11 items-center justify-center gap-1 border-b-2 px-1 text-center text-xs font-semibold ${pathname==='/dashboard'&&dashboardTab===l.section?'border-forest text-forest':'border-transparent text-muted'}`}>{l.label}{l.section==='deliveries'&&unreadChats>0&&<span className="rounded-full bg-clay px-1.5 text-[10px] text-white">{unreadChats>9?'9+':unreadChats}</span>}</Link>)}</nav>}
+      {session&&<nav aria-label={trackingText.overview} className="grid grid-cols-3 border-t border-line bg-white px-2 xl:hidden">{accountLinks.map(l=><a key={l.section} href={l.href} aria-current={pathname==='/dashboard'&&dashboardTab===l.section?'page':undefined} className={`flex min-h-11 items-center justify-center gap-1 border-b-2 px-1 text-center text-xs font-semibold ${pathname==='/dashboard'&&dashboardTab===l.section?'border-forest text-forest':'border-transparent text-muted'}`}>{l.label}{l.section==='deliveries'&&unreadChats>0&&<span className="rounded-full bg-clay px-1.5 text-[10px] text-white">{unreadChats>9?'9+':unreadChats}</span>}</a>)}</nav>}
 
       <nav
         id="mobile-nav"
