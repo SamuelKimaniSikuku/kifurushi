@@ -141,7 +141,7 @@ Deno.serve(async (req) => {
 
     const { data: trips } = await admin
       .from("trips")
-      .select("id, traveler_id, depart_date, categories, accepts_shopping, shopping_receive_by")
+      .select("id, traveler_id, depart_date, categories, accepts_shopping, shopping_receive_by, profile:profiles!trips_traveler_id_fkey(id_verified)")
       .eq("status", "open")
       .eq("from_country", p.from_country)
       .eq("to_country", p.to_country)
@@ -187,7 +187,7 @@ Deno.serve(async (req) => {
   } else {
     const { data: t } = await admin
       .from("trips")
-      .select("id, status, categories, accepts_shopping, shopping_receive_by, traveler_id, from_country, from_city, to_country, to_city, depart_date, remaining_kg, price_per_kg, profile:profiles!trips_traveler_id_fkey(full_name)")
+      .select("id, status, categories, accepts_shopping, shopping_receive_by, traveler_id, from_country, from_city, to_country, to_city, depart_date, remaining_kg, price_per_kg, profile:profiles!trips_traveler_id_fkey(full_name, id_verified)")
       .eq("id", body.id)
       .maybeSingle().throwOnError();
     if (!t || t.status !== "open" || t.depart_date < today || !(Number(t.remaining_kg)>0)) return new Response("Unavailable", { status: 200 });

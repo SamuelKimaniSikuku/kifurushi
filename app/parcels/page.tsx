@@ -1,5 +1,6 @@
 "use client";
-import { acceptsShopping } from '@/lib/shopping';
+import { ShoppingVerificationDialog } from '@/components/ShoppingVerificationNotice';
+import { acceptsShopping, isShoppingVerificationError } from '@/lib/shopping';
 import { acceptsContents } from "@/lib/parcelContents";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -20,7 +21,7 @@ import Toast from "@/components/ui/Toast";
 import SkeletonCard from "@/components/ui/SkeletonCard";
 import EmptyState from "@/components/ui/EmptyState";
 import {
-  fetchParcels, fetchMyOpenTrips, requestMatch, fetchAttention, type Attention, type MyListing,
+  fetchMyIdentityVerified, fetchParcels, fetchMyOpenTrips, requestMatch, fetchAttention, type Attention, type MyListing,
 } from "@/lib/db";
 import { useContactGate } from "@/lib/useContactGate";
 import { useT } from "@/lib/i18n";
@@ -43,6 +44,7 @@ function ParcelsContent() {
   const [loaded, setLoaded] = useState(false);
   const requests = useListingRequests(session?.userId, authLoading, reload);
   const [workingId, setWorkingId] = useState<string | null>(null);
+  const [verificationNeeded, setVerificationNeeded] = useState(false);
   const [mismatch, setMismatch] = useState<{parcel:ParcelRequest;trips:MyListing[]}|null>(null);
 
   useEffect(() => {
@@ -79,6 +81,9 @@ function ParcelsContent() {
       if (!(await gate())) return;
       const existing = parcelRequestFor(await requests.refresh(), parcel.id);
       if (existing) { router.push(conversationHref(existing.id)); return; }
+      if (parcel.purchaseMode === 'online_purchase' && !(await fetchMyIdentityVerified())) {
+        setVerificationNeeded(true); return;
+      }
       // An offer joins one of MY trips to this parcel — same route only.
       // Start the conversation on a compatible route and date.
       // The parties agree the weight before accepting.
@@ -113,7 +118,8 @@ function ParcelsContent() {
       setToast(outcome === "created"
         ? `Offer sent to ${parcel.senderName} — you can chat with them from your dashboard now.`
         : "You already have a conversation for this parcel. Open it from your dashboard.");
-    } catch {
+    } catch (error) {
+      if (isShoppingVerificationError(error)) { setVerificationNeeded(true); return; }
       setToast("Could not send the offer — please try again.");
     } finally {
       setWorkingId(null);
@@ -201,6 +207,7 @@ function ParcelsContent() {
       )}
 
       {toast && <Toast message={toast} onClose={() => setToast("")} />}
+      {verificationNeeded && <ShoppingVerificationDialog onClose={() => setVerificationNeeded(false)} />}
       {mismatch && <ParcelOfferMismatch {...mismatch} onClose={()=>setMismatch(null)} />}
     </div>
   );

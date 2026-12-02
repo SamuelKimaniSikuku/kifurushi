@@ -13,7 +13,7 @@ function runWorker(slug, seed, body, secret='secret'){
  return handler(new Request('https://example.invalid',{method:'POST',headers:{'x-hook-secret':secret},body:JSON.stringify(body)})).then(response=>({sent,response}));
 }
 const future='2099-01-01';
-const trip={id:'trip-id',status:'open',traveler_id:'traveller',from_country:'KE',to_country:'FR',from_city:'Nairobi',to_city:'Paris',depart_date:future,remaining_kg:10,price_per_kg:7,categories:['documents'],profile:{full_name:'Alex'}};
+const trip={id:'trip-id',status:'open',traveler_id:'traveller',from_country:'KE',to_country:'FR',from_city:'Nairobi',to_city:'Paris',depart_date:future,remaining_kg:10,price_per_kg:7,categories:['documents'],profile:{full_name:'Alex',id_verified:true}};
 const parcel={id:'parcel-id',status:'open',safety_hold:false,sender_id:'sender',from_country:'KE',to_country:'FR',from_city:'Nairobi',to_city:'Paris',needed_by:future,weight_kg:null,budget_usd:30,categories:['documents'],profile:{full_name:'<img>'}};
 const match={id:'match-id',status:'accepted',requester_id:'sender',updated_at:'2026-11-16T00:00:00Z',trip,parcel};
 test('acceptance tells the requester and opens the exact delivery',async()=>{
@@ -59,7 +59,7 @@ test('certificate alerts respect strict restrictions and broader document trips 
 
 test('online purchase alerts only go to opted-in trips before the receiving deadline',async()=>{
  for(const kind of ['trip','parcel']){
-  for(const [changes,count] of [[{},0],[{accepts_shopping:true,shopping_receive_by:'2000-01-01'},0],[{accepts_shopping:true,shopping_receive_by:'2098-12-30'},1]]){
+  for(const [changes,count] of [[{},0],[{accepts_shopping:true,shopping_receive_by:'2098-12-30',profile:{full_name:'Alex',id_verified:false}},0],[{accepts_shopping:true,shopping_receive_by:'2098-12-30',profile:null},0],[{accepts_shopping:true,shopping_receive_by:'2000-01-01'},0],[{accepts_shopping:true,shopping_receive_by:'2098-12-30'},1]]){
    const {sent}=await runWorker('new-listing-alerts',{trips:[{...trip,...changes}],parcels:[{...parcel,purchase_mode:'online_purchase'}],profiles:[]},{kind,id:kind+'-id'});
    assert.equal(sent.length,count);
   }

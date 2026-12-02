@@ -9,10 +9,11 @@ require.extensions['.ts'] = (module, filename) => {
   }});
   module._compile(outputText, filename);
 };
-let tables, failures, calls, signedIn, feedback;
+let tables, failures, calls, signedIn, feedback, identity;
 const uid = 'me', other = 'partner';
 const client = {
   rpc: async name => {
+    if (name === 'my_delivery_report') return { data: identity, error: failures.identity ?? null };
     if (name === 'match_counterparty') return { data: other };
     assert.equal(name, 'my_delivery_feedback');
     return { data: feedback, error: failures.feedback ?? null };
@@ -51,7 +52,7 @@ function match(id, role = 'traveler', status = 'escrow_paid', requester = other)
       profile: { id: role === 'sender' ? uid : other, full_name: 'Sender' } } };
 }
 const check = (id, role, user, version = 1) => ({ match_id: id, role, user_id: user, declaration_version: version });
-beforeEach(() => { tables = {}; failures = {}; calls = []; signedIn = true; feedback = []; });
+beforeEach(() => { tables = {}; failures = {}; calls = []; signedIn = true; feedback = []; identity = {my_verified: true, partner_verified: false}; });
 test('a traveller who confirmed and is waiting for the sender has no action badge', async () => {
   tables.matches = [match('waiting')];
   tables.parcel_declarations = [{ parcel_id: 'parcel-waiting', version: 1 }];
@@ -158,3 +159,16 @@ test('missing context is distinguished from confirmed availability', async () =>
 });
 
 test('private order context preserves shopping bookings when the public parcel join is hidden',async()=>{tables.matches=[{...match('shop','traveler','accepted'),parcel:null}];tables.shopping_orders=[{match_id:'shop',product_url:'https://shop.example/book'}];const [m]=await fetchMyMatches();assert.equal(m.purchaseMode,'online_purchase');assert.equal(m.productUrl,'https://shop.example/book');});
+
+test('online bookings use current participant identity status even when a listing is hidden',async()=>{
+ for(const role of ['traveler','sender']) {
+  tables.matches=[{...match('shop',role,'accepted'),parcel:null}];
+  tables.shopping_orders=[{match_id:'shop',product_url:'https://shop.example/book'}];
+  identity={my_verified:true,partner_verified:false};
+  assert.equal((await fetchMyMatches())[0].travelerVerified,role==='traveler');
+  identity={my_verified:false,partner_verified:true};
+  assert.equal((await fetchMyMatches())[0].travelerVerified,role==='sender');
+ }
+ failures.identity={message:'Unavailable'};
+ await assert.rejects(fetchMyMatches());
+});
