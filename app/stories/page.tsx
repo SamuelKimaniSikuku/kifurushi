@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useLang } from '@/lib/i18n';
 import { publicCopy } from '@/lib/locales/publicPages';
 import { storyDraft } from '@/lib/stories';
+import CustomerTestimonial from '@/components/CustomerTestimonial';
 
 export default function StoriesPage() {
  const {lang}=useLang(),s=publicCopy[lang];
@@ -11,6 +12,7 @@ export default function StoriesPage() {
  function draft(){const value=storyDraft({name,role,route,story,consent},lang);setError(value?'':s.invalid);setNotice('');return value;}
  return <div className="mx-auto max-w-2xl px-4 py-10 sm:py-14">
   <h1 className="text-3xl font-bold text-forest">{s.stories}</h1><p className="mt-3 text-lg text-muted">{s.storiesIntro}</p>
+  <div className="mt-6"><CustomerTestimonial /></div>
   <form className="card mt-6 space-y-5 p-5 sm:p-7" onSubmit={event=>{event.preventDefault();const value=draft();if(value){setNotice(s.draftReady);window.location.href=value.href;}}}>
    <div className="grid gap-5 sm:grid-cols-2"><label className="field-label">{s.name}<input className="field mt-2" autoComplete="given-name" maxLength={50} value={name} onChange={event=>setName(event.target.value)}/></label>
    <label className="field-label">{s.role}<select className="field mt-2" value={role} onChange={event=>setRole(event.target.value)}><option value="sender">{s.sender}</option><option value="traveller">{s.traveller}</option></select></label></div>
