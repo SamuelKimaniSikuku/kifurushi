@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { trackingCopy } from '@/lib/locales/tracking';
+import { dashboardSection } from '@/lib/parcelTracking';
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Globe, Menu, Package, Plane, X } from "lucide-react";
@@ -129,6 +131,11 @@ export default function Nav() {
   const mobileButton = useRef<HTMLButtonElement>(null);
   const t = useT();
   const userId = session?.userId;
+  const {lang}=useLang();
+  const trackingText=trackingCopy[lang];
+  const [dashboardTab,setDashboardTab]=useState('overview');
+  useEffect(()=>{const sync=()=>setDashboardTab(dashboardSection(window.location.hash));sync();window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync);},[pathname]);
+  const accountLinks=[{href:'/dashboard#overview',label:trackingText.overview,section:'overview'},{href:'/dashboard#deliveries',label:trackingText.chats,section:'deliveries'},{href:'/dashboard#tracking',label:trackingText.tracking,section:'tracking'}];
 
   // The dashboard badge represents unread conversations, just like the inbox.
   useEffect(() => {
@@ -242,7 +249,7 @@ export default function Nav() {
             pathname={pathname}
           />
           <span aria-hidden className="h-5 w-px bg-line" />
-          {plainLinks.map((l) => (
+          {(session ? accountLinks.slice(1) : plainLinks).map((l) => (
             <Link
               key={l.href}
               href={l.href}
@@ -261,7 +268,7 @@ export default function Nav() {
         <div className="hidden shrink-0 items-center gap-2 xl:flex">
           <LanguageSwitcher />
           {session ? (
-            <Link href={unreadChats > 0 ? "/dashboard#unread" : "/dashboard"} title={unreadChats > 0 ? t.nav.unreadChats(unreadChats) : undefined} className="btn-primary relative whitespace-nowrap">
+            <Link href="/dashboard#overview" title={unreadChats > 0 ? t.nav.unreadChats(unreadChats) : undefined} className="btn-primary relative whitespace-nowrap">
               {t.nav.dashboard}
               {unreadChats > 0 && (
                 <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-[20px] place-items-center rounded-full bg-clay px-1 text-[11px] font-bold text-white ring-2 ring-white">
@@ -293,6 +300,8 @@ export default function Nav() {
           )}
         </button>
       </div>
+
+      {session&&<nav aria-label={trackingText.overview} className="grid grid-cols-3 border-t border-line bg-white px-2 xl:hidden">{accountLinks.map(l=><Link key={l.section} href={l.href} aria-current={pathname==='/dashboard'&&dashboardTab===l.section?'page':undefined} className={`flex min-h-11 items-center justify-center gap-1 border-b-2 px-1 text-center text-xs font-semibold ${pathname==='/dashboard'&&dashboardTab===l.section?'border-forest text-forest':'border-transparent text-muted'}`}>{l.label}{l.section==='deliveries'&&unreadChats>0&&<span className="rounded-full bg-clay px-1.5 text-[10px] text-white">{unreadChats>9?'9+':unreadChats}</span>}</Link>)}</nav>}
 
       <nav
         id="mobile-nav"

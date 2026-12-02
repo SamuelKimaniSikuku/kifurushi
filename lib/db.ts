@@ -1,4 +1,6 @@
 "use client";
+import type { JourneyReport, JourneyStage } from './parcelTracking';
+
 
 // Supabase-backed data layer for the marketplace: trips, parcels, matches
 // (via the server-side state-machine RPCs), transit updates, reviews and
@@ -647,6 +649,10 @@ export interface MatchDetail {
   status: MatchStatus;
   updatedAt: string;
   /** The signed-in user's side of this match. */
+  parcelTitle?: string;
+  journey?: JourneyReport[];
+  trackingReceipt?: "received" | "missing_items" | "not_received" | null;
+  journeyHeld?: boolean;
   role: "traveler" | "sender";
   counterpartyId: string | null;
   counterpartyName: string;
@@ -690,7 +696,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
       `id, trip_id, parcel_id, requester_id, status, updated_at, code_hash,
        trip:trips!matches_trip_id_fkey(from_city, to_city, traveler_id, space_kg, remaining_kg,
          profile:profiles!trips_traveler_id_fkey(id, full_name, id_verified)),
-       parcel:parcels!matches_parcel_id_fkey(sender_id, weight_kg, purchase_mode, product_url,
+       parcel:parcels!matches_parcel_id_fkey(sender_id, description, weight_kg, purchase_mode, product_url,
          profile:profiles!parcels_sender_id_fkey(id, full_name))`
     )
     .order("updated_at", { ascending: false });
@@ -713,6 +719,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
       profile: { id: string; full_name: string; id_verified?: boolean } | null;
     } | null;
     parcel: {
+      description?: string;
       sender_id: string;
       weight_kg: number | null;
       purchase_mode?: 'parcel' | 'online_purchase'; product_url?: string | null;
@@ -738,6 +745,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
       counterpartyName: counterProfile?.full_name ?? "your match partner",
       route: trip ? `${trip.from_city} → ${trip.to_city}` : "Delivery",
       hasCode: !!row.code_hash,
+      parcelTitle: parcel?.description,
       travelerVerified: trip?.profile?.id_verified === true,
       purchaseMode: parcel?.purchase_mode ?? 'parcel' as const, productUrl: parcel?.product_url ?? null,
       parcelWeightKg: parcel?.weight_kg == null ? null : Number(parcel.weight_kg),
@@ -789,13 +797,27 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
     if (error) throw error;
     d.travelerVerified = (d.role === 'traveler' ? report?.my_verified : report?.partner_verified) === true;
   }));
+  const { data: trackingRows, error: journeyError } = await supabase.rpc('my_parcel_tracking');
+  if (journeyError) throw journeyError;
+  type TrackingContext = { match_id:string;title:string;route:string;role:MatchDetail['role'];partner_id:string;partner_name:string;traveler_verified:boolean;receipt:MatchDetail['trackingReceipt'];held:boolean;journey:JourneyReport[] };
+  const tracking = new Map<string,TrackingContext>((Array.isArray(trackingRows)?trackingRows:[]).map((r:TrackingContext)=>[r.match_id,r]));
   return details.map((d) => {
     const state = states.get(d.id);
+    const context = tracking.get(d.id);
     if(shoppingProducts.has(d.id)){d.purchaseMode='online_purchase';d.productUrl=shoppingProducts.get(d.id)??d.productUrl;}
     // A hidden listing is different from an unknown weight. Use the
     // participant-scoped context, including an explicitly unset weight.
     return {
       ...d,
+      journey: context?.journey ?? [],
+      trackingReceipt: context?.receipt ?? null,
+      journeyHeld: context?.held ?? false,
+      parcelTitle: context?.title ?? d.parcelTitle,
+      route: context?.route ?? d.route,
+      role: context?.role ?? d.role,
+      counterpartyId: context?.partner_id ?? d.counterpartyId,
+      counterpartyName: context?.partner_name ?? d.counterpartyName,
+      travelerVerified: context?.traveler_verified ?? d.travelerVerified,
       parcelWeightKg: state && "parcel_weight_kg" in state
         ? state.parcel_weight_kg == null ? null : Number(state.parcel_weight_kg)
         : d.parcelWeightKg,
@@ -1434,4 +1456,10 @@ export async function fetchMyListings(): Promise<OwnedListing[]> {
   ...(trips.data??[]).map((r:unknown)=>{const row=r as TripRow & {status:string;availability_confirmed_at:string|null};const trip=mapTrip(row);return {kind:'trip' as const,id:trip.id,status:row.status,date:trip.departDate,confirmedAt:row.availability_confirmed_at,title:`${trip.fromCity} → ${trip.toCity}`,trip};}),
   ...(parcels.data??[]).map((r:unknown)=>{const row=r as ParcelRow & {status:string;availability_confirmed_at:string|null};const parcel=mapParcel(row);return {kind:'parcel' as const,id:parcel.id,status:row.status,date:parcel.neededBy,confirmedAt:row.availability_confirmed_at,title:`${parcel.fromCity} → ${parcel.toCity}`,parcel};})
  ];
+}
+
+/** A traveller report does not override inspection or receiver-confirmation guards. */
+export async function reportParcelJourney(matchId: string, stage: JourneyStage): Promise<void> {
+  const { error } = await supabase.rpc('report_parcel_journey', { p_match: matchId, p_stage: stage });
+  if (error) throw error;
 }

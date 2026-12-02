@@ -6,10 +6,11 @@ import { MessageSquare, Search } from "lucide-react";
 import { fetchMessages, type MatchDetail } from "@/lib/db";
 import { useLang } from "@/lib/i18n";
 import { inboxCopy } from "@/lib/locales/inbox";
-import { deliveryCopy } from "@/lib/locales/delivery";
 import { requestWeightCopy } from "@/lib/locales/requestWeight";
 import { receiptCopy } from "@/lib/locales/receipt";
 import { CHAT_READ_CHANGED, CHAT_READ_PREFIX, inboxMatches, isHistory, readChatMarker, summarizeConversation, type ConversationSummary, type InboxFilter } from "@/lib/inbox";
+import { trackingStage } from '@/lib/parcelTracking';
+import { trackingCopy } from '@/lib/locales/tracking';
 import MatchCard from "./MatchCard";
 import { readDeliveryTarget } from "@/lib/deliveryReturn";
 import { deliveryReturnCopy } from "@/lib/locales/deliveryReturn";
@@ -18,7 +19,7 @@ export default function DeliveryInbox({ matches, myUserId, active, onChanged }: 
   matches: MatchDetail[]; myUserId: string; active: boolean; onChanged: () => void;
 }) {
   const { lang } = useLang();
-  const s = inboxCopy[lang], d = deliveryCopy[lang], w = requestWeightCopy[lang];
+  const s = inboxCopy[lang], w = requestWeightCopy[lang];
   const [filter, setFilter] = useState<InboxFilter>("active");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -135,7 +136,7 @@ export default function DeliveryInbox({ matches, myUserId, active, onChanged }: 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {visibleMatches.map(match => {
           const summary = summaries[match.id], last = summary?.lastMessage;
-          const status = match.receiptOutcome ? receiptCopy[lang][match.receiptOutcome] : match.status === "requested" && match.requestAvailability === "booked_elsewhere" ? w.bookedElsewhere : match.status === "requested" && match.requestAvailability === "unavailable" ? w.unavailable : d.status[match.status];
+          const status = match.receiptOutcome ? receiptCopy[lang][match.receiptOutcome] : match.status === "requested" && match.requestAvailability === "booked_elsewhere" ? w.bookedElsewhere : match.status === "requested" && match.requestAvailability === "unavailable" ? w.unavailable : trackingCopy[lang][trackingStage(match)];
           return <button key={match.id} id={`conversation-link-${match.id}`} type="button" onClick={() => choose(match)}
             aria-current={selected?.id === match.id ? "true" : undefined}
             className={`inbox-row w-full border-b border-line/60 p-4 text-left ${selected?.id === match.id ? "bg-success-bg" : "hover:bg-sand/70"}`}>
