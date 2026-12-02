@@ -172,12 +172,16 @@ export default function TermsPage() {
 
       <Section n={9} title="Reviews and content">
         <p>
-          Reviews are public, tied to completed deliveries, and cannot be
+          Reviews of senders and travellers are public, tied to completed deliveries, and cannot be
           edited once posted. You grant us a licence to display the content
           you post on the platform. We may remove content that is unlawful,
           deceptive or abusive.
         </p>
       </Section>
+
+      <div className="mt-3 text-sm leading-relaxed">
+        Feedback submitted through “Review Kifurushi” is separate from member reviews. It is private to you and the Kifurushi team and can be edited. We only feature your comment and first name as a testimonial if you choose to give permission.
+      </div>
 
       <Section n={10} title="Termination">
         <p>

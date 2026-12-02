@@ -1,3 +1,4 @@
+import {platformReviewEmail} from "../_shared/platform-review-copy.ts";
 import {sendTrackedEmail, escapeHtml} from "../_shared/notifications.ts";
 // Emails members about every match event — a request arriving, an accept or
 // decline, each delivery milestone, and new chat activity. Invoked by the
@@ -255,6 +256,7 @@ function shell(heading: string, body: string, lang: Lang, matchId: string, event
      style="display:inline-block;background:#E85D26;color:#fff;text-decoration:none;font-weight:600;border-radius:12px;padding:12px 22px;font-size:14px">
     ${event === "message" ? ({en:"Read message",fr:"Lire le message",sw:"Soma ujumbe"}[lang]) : event === "released" ? ({en:"Leave a review",fr:"Laisser un avis",sw:"Toa maoni"}[lang]) : ({en:"View delivery",fr:"Voir la livraison",sw:"Angalia uwasilishaji"}[lang])}
   </a>
+  ${event === "released" ? `<p>${platformReviewEmail(lang).link}</p>` : ""}
   <p style="margin-top:24px;font-size:12px;color:#8a938f">${FOOTER[lang]}</p>
 </div>`;
 }

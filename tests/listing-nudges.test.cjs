@@ -75,6 +75,7 @@ function harness(seed = {}, options = {}) {
       return true;
     },
     sendDeliveryFollowups: async () => ({sent:0,planned:{}}),
+    sendPlatformReviewFollowups: async () => ({sent:0,planned:{}}),
     logIncident: async (...args) => incidents.push(args),
   };
   vm.runInNewContext(js, context);

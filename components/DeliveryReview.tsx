@@ -1,8 +1,8 @@
 "use client";
-import { helpCopy } from '@/lib/locales/help';
 
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
+import { platformReviewCopy } from "@/lib/locales/platformReviews";
 import { canShareDeliveryStory } from "@/lib/stories";
 import { CheckCircle2, ChevronDown, Star } from "lucide-react";
 import type { MatchDetail } from "@/lib/db";
@@ -105,6 +105,6 @@ export default function DeliveryReview({ match, myReview, theirReview, onSubmit 
         {theirReview.comment && <p className="whitespace-pre-wrap break-words text-sm">{theirReview.comment}</p>}
       </div>}
     </div>
-    {canShareDeliveryStory(match) && <Link href="/stories" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-forest underline">{helpCopy[lang].stories}</Link>}
+    {canShareDeliveryStory(match) && <Link href="/review" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-forest underline">{platformReviewCopy[lang].link}</Link>}
   </article>;
 }

@@ -1,12 +1,13 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,f);
+const {platformReviewEmail}=require('../supabase/functions/_shared/platform-review-copy.ts');
 const {acceptsOnlinePurchase}=require('../supabase/functions/_shared/shopping.ts');
 const {acceptsContents}=require('../supabase/functions/_shared/itemCategories.ts');
 function runWorker(slug, seed, body, secret='secret'){
  let handler;const sent=[];
  class Q{constructor(table){this.table=table;this.filters=[];}select(){return this;}eq(k,v){this.filters.push(r=>r[k]===v);return this;}neq(k,v){this.filters.push(r=>r[k]!==v);return this;}gte(k,v){this.filters.push(r=>r[k]>=v);return this;}lte(k,v){this.filters.push(r=>r[k]<=v);return this;}or(){return this;}order(){return this;}limit(){return this;}maybeSingle(){this.single=true;return this;}throwOnError(){return this;}then(resolve,reject){return Promise.resolve().then(()=>{const rows=(seed[this.table]??[]).filter(r=>this.filters.every(f=>f(r)));return {data:this.single?rows[0]??null:rows,error:null};}).then(resolve,reject);}}
  const admin={from:table=>new Q(table),auth:{admin:{getUserById:async id=>({data:{user:{email:id+'@example.invalid'}}})}}};
- const ctx={acceptsOnlinePurchase,acceptsContents,Date,Response,Request,URL,console,Deno:{env:{get:()=> 'secret'},serve:fn=>handler=fn},createClient:()=>admin,sendTrackedEmail:async(_admin,input)=>{sent.push(input);return true;},escapeHtml:s=>s.replaceAll('<','&lt;').replaceAll('>','&gt;')};
+ const ctx={platformReviewEmail,acceptsOnlinePurchase,acceptsContents,Date,Response,Request,URL,console,Deno:{env:{get:()=> 'secret'},serve:fn=>handler=fn},createClient:()=>admin,sendTrackedEmail:async(_admin,input)=>{sent.push(input);return true;},escapeHtml:s=>s.replaceAll('<','&lt;').replaceAll('>','&gt;')};
  const src=fs.readFileSync(`supabase/functions/${slug}/index.ts`,'utf8').replace(/^import .*\n/gm,'');
  vm.runInNewContext(ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,ctx);
  return handler(new Request('https://example.invalid',{method:'POST',headers:{'x-hook-secret':secret},body:JSON.stringify(body)})).then(response=>({sent,response}));
@@ -36,7 +37,7 @@ test('closed listings and unsupported parcel contents do not generate match aler
 });
 test('completed-delivery emails open that booking’s review',async()=>{
  const {sent}=await runWorker('match-emails',{matches:[{...match,status:'released'}],profiles:[]},{match_id:'match-id',event:'released',actor:'sender'});
- assert.equal(sent.length,1);assert.match(sent[0].html,/#review-match-id/);assert.match(sent[0].html,/Leave a review/);
+ assert.equal(sent.length,1);assert.match(sent[0].html,/#review-match-id/);assert.match(sent[0].html,/Leave a review/);assert.match(sent[0].html,/https:\/\/www.kifurushiapp.com\/review/);assert.match(sent[0].html,/Review Kifurushi/);
 });
 test('message alerts keep opening chat rather than delivery actions',async()=>{
  const {sent}=await runWorker('match-emails',{matches:[match],messages:[{id:'msg1',match_id:'match-id',created_at:'2026-11-20T00:00:00Z'}],profiles:[]},{match_id:'match-id',event:'message',actor:'sender'});

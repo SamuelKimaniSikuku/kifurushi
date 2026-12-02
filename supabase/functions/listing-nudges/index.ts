@@ -1,3 +1,4 @@
+import {sendPlatformReviewFollowups} from "../_shared/platform-review-followups.ts";
 import {sendDeliveryFollowups} from "../_shared/delivery-followups.ts";
 import {sendTrackedEmail} from "../_shared/notifications.ts";
 // Nudges for listings nobody has taken. Run once a morning by pg_cron.
@@ -374,6 +375,9 @@ Deno.serve(async (req) => {
     const deliveryFollowups = await sendDeliveryFollowups(admin, notifiedUsers, dryRun);
     sent += deliveryFollowups.sent;
     Object.assign(planned, deliveryFollowups.planned);
+    const platformReviews = await sendPlatformReviewFollowups(admin, notifiedUsers, dryRun);
+    sent += platformReviews.sent;
+    Object.assign(planned, platformReviews.planned);
 
     // Unanswered requests: at 24 hours and 48 hours, with no reminder after a reply.
     // The responder got one email when the request landed and nothing since.

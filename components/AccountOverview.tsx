@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, ChevronDown, IdCard, Settings2 } from "lucide-react";
 import type { MoneyTotals, VerificationState } from "@/lib/db";
 import { useLang, useT } from "@/lib/i18n";
+import { platformReviewCopy } from "@/lib/locales/platformReviews";
 import { accountCopy } from "@/lib/locales/account";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
 import WhatsappSettings from "@/components/WhatsappSettings";
@@ -74,6 +75,8 @@ export default function AccountOverview({ verification, money, reviewer }: {
       </section>}
     </div>
 
+    <Link href="/review" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-forest underline">{platformReviewCopy[lang].link}<ArrowRight size={16} aria-hidden /></Link>
+
     {reviewer && <details className="card group">
       <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
         <Settings2 size={19} className="shrink-0 text-forest" aria-hidden />
@@ -84,7 +87,7 @@ export default function AccountOverview({ verification, money, reviewer }: {
         <ChevronDown size={18} className="shrink-0 text-muted transition group-open:rotate-180" aria-hidden />
       </summary>
       <nav aria-label={c.admin} className="grid gap-2 border-t border-line p-3 sm:grid-cols-3">
-        {[["/admin/verifications", c.verifications], ["/admin/matching", c.matching], ["/admin/reports", c.reports]].map(([href, label]) =>
+        {[["/admin/verifications", c.verifications], ["/admin/matching", c.matching], ["/admin/reports", c.reports], ["/admin/reviews", platformReviewCopy[lang].admin]].map(([href, label]) =>
           <Link key={href} href={href} className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium text-forest hover:bg-sand">
             {label}<ArrowRight size={16} className="shrink-0" aria-hidden />
           </Link>)}

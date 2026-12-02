@@ -1,4 +1,5 @@
 "use client";
+import { platformReviewCopy } from "@/lib/locales/platformReviews";
 import { helpCopy } from '@/lib/locales/help';
 
 import Link from "next/link";
@@ -58,7 +59,7 @@ export default function Footer() {
           </p>
           <ul className="mt-4 text-sm">
             <li><Link href="/press" className="block py-1.5 text-white/70 transition hover:text-white">{helpCopy[lang].press}</Link></li>
-            <li><Link href="/stories" className="block py-1.5 text-white/70 transition hover:text-white">{helpCopy[lang].stories}</Link></li>
+            <li><Link href="/review" className="block py-1.5 text-white/70 transition hover:text-white">{platformReviewCopy[lang].link}</Link></li>
           </ul>
         </div>
       </div>

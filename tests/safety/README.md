@@ -240,3 +240,23 @@ The SQL checks cover participant roles, anonymous and outsider denial, deadline
 validation, private evidence, immutability, retry deduplication and receipt
 remaining separate from final delivery. All fixtures roll back. Browser review
 uses local mocked order records, never real customer purchases or messages.
+
+## Simple platform feedback
+
+Apply `20261202124925_simple_platform_reviews.sql` before publishing `/review`.
+Reviews of Kifurushi are private to the author and MFA-authenticated administrators;
+member/delivery ratings remain separate. One row per account supports later edits
+and withdrawal of optional testimonial permission. Nothing is auto-published.
+
+New delivery completions create one invitation per member. The existing hourly
+`listing-nudges` worker sends one platform-feedback reminder after three days,
+within a fourteen-day window, unless feedback has already been submitted, a
+reminder has already been sent, or the delivery/account is under review. Existing
+reminder cooldowns apply. Historical completions are not enrolled. Deploy
+`match-emails` and `listing-nudges` with their shared helper files after `/review`
+is live; keep their existing hook-secret authentication and JWT configuration.
+
+Test on a fresh isolated database after `engagement-bootstrap.sql` and the new
+migration with `tests/safety/platform-reviews.test.sql`. Worker tests mock email
+sending and cover preview mode, changed eligibility, failures, retries and
+participant deduplication. No customer data or real emails are used.
