@@ -4,11 +4,16 @@ import { acceptsContents } from "@/lib/parcelContents";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Package, RefreshCw } from "lucide-react";
 import TripCard from "@/components/TripCard";
 import QuickRequest from "@/components/QuickRequest";
 import BrowseFilters from "@/components/BrowseFilters";
 import ListingError from "@/components/ListingError";
+import RequestStatusError from "@/components/RequestStatusError";
+import { useListingRequests } from "@/lib/useListingRequests";
+import { tripRequestFor } from "@/lib/listingRequests";
+import { conversationHref } from "@/lib/matching";
 import { postHref } from "@/lib/routes";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import Toast from "@/components/ui/Toast";
@@ -26,11 +31,12 @@ import { filterUpcomingTrips, laterDepartures } from "@/lib/tripDiscovery";
 import { deliveryCostCopy } from "@/lib/locales/deliveryCosts";
 
 function TripsContent() {
+  const router = useRouter();
   const gate = useContactGate();
   const t = useT();
   const { lang } = useLang();
   const s = safetyCopy[lang];
-  const { session } = useSession();
+  const { session, loading: authLoading } = useSession();
   const [attention, setAttention] = useState<Attention | null>(null);
   const [quickTrip, setQuickTrip] = useState<Trip | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -41,7 +47,8 @@ function TripsContent() {
   const [reload, setReload] = useState(0);
   const [toast, setToast] = useState("");
   const [loaded, setLoaded] = useState(false);
-  const [requestedIds, setRequestedIds] = useState<Set<string>>(new Set());
+  const requests = useListingRequests(session?.userId, authLoading, reload);
+  const [requesting, setRequesting] = useState(false);
 
   useEffect(() => {
     if (session) fetchAttention().then(setAttention).catch(() => {});
@@ -65,8 +72,12 @@ function TripsContent() {
   const later = useMemo(() => laterDepartures(trips, from, to, date, undefined, shoppingOnly), [trips, from, to, date, shoppingOnly]);
 
   async function handleRequest(trip: Trip) {
+    if (requesting) return;
+    setRequesting(true);
     try {
       if (!(await gate())) return;
+      const existing = tripRequestFor(await requests.refresh(), trip.id);
+      if (existing) { router.push(conversationHref(existing.id)); return; }
       // A match joins this trip to a parcel going the SAME way. Reuse one
       // of mine on that route if it exists; otherwise collect just the
       // parcel details, with the route inherited from the trip.
@@ -83,11 +94,15 @@ function TripsContent() {
         setQuickTrip(trip);
         return;
       }
-      await requestMatch(trip.id, fits.id);
-      setRequestedIds((prev) => new Set(prev).add(trip.id));
-      setToast(`Request sent to ${trip.travelerName} — you can chat with them from your dashboard now.`);
+      const outcome = await requestMatch(trip.id, fits.id);
+      await requests.refresh().catch(() => {});
+      setToast(outcome === "created"
+        ? `Request sent to ${trip.travelerName} — you can chat with them from your dashboard now.`
+        : "You already have a conversation for this trip. Open it from your dashboard.");
     } catch {
       setToast("Could not send the request — please try again.");
+    } finally {
+      setRequesting(false);
     }
   }
 
@@ -116,6 +131,7 @@ function TripsContent() {
         <Link href={postHref("parcel", { from, to })} className="btn-primary"><Package size={18} aria-hidden />{x.postParcel}</Link>
       </div>
       <BrowseFilters kind="trips" {...browse} />
+      {requests.error && <RequestStatusError retry={requests.refresh} />}
       <Link href={`/compare-delivery-costs?${new URLSearchParams({ from, to })}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-forest underline underline-offset-4">{deliveryCostCopy[lang].averageLink}</Link>
       {!date && !month && <p className="mt-3 text-sm text-muted">{s.anyDate}</p>}
 
@@ -147,7 +163,10 @@ function TripsContent() {
                   <TripCard
                     trip={t}
                     onRequest={handleRequest}
-                    requested={requestedIds.has(t.id)}
+                    request={requests.forTrip(t.id)}
+                    viewerId={session?.userId}
+                    checkingRequest={requests.loading}
+                    working={requesting}
                     mine={!!session && t.travelerId === session.userId}
                     pending={attention?.byTrip[t.id] ?? 0}
                   />
@@ -180,7 +199,7 @@ function TripsContent() {
           onClose={() => setQuickTrip(null)}
           onDone={() => {
             const name = quickTrip.travelerName;
-            setRequestedIds((prev) => new Set(prev).add(quickTrip.id));
+            void requests.refresh().catch(() => {});
             setQuickTrip(null);
             setToast(`Request sent to ${name} — you can chat with them from your dashboard now.`);
           }}

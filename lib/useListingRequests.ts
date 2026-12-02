@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchMyListingRequests } from "./db";
-import { parcelRequestFor, type ListingRequest } from "./listingRequests";
+import { parcelRequestFor, tripRequestFor, type ListingRequest } from "./listingRequests";
 
 export function useListingRequests(userId: string | undefined, authLoading: boolean, reload = 0) {
   const currentUser = useRef(userId);
@@ -44,6 +44,7 @@ export function useListingRequests(userId: string | undefined, authLoading: bool
   const items = state.userId === userId ? state.items : [];
   return {
     forParcel: (parcelId: string, tripId?: string) => parcelRequestFor(items, parcelId, tripId),
+    forTrip: (tripId: string, parcelId?: string) => tripRequestFor(items, tripId, parcelId),
     loading: authLoading || (!!userId && (state.userId !== userId || !state.ready)),
     error: !!userId && state.userId === userId && state.error,
     refresh,

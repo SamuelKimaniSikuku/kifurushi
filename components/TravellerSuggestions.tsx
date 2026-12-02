@@ -9,9 +9,11 @@ import { formatBookingDate } from '@/lib/deliveryOffers';
 import { personHref } from '@/lib/people';
 import { reviewCopy } from '@/lib/locales/reviews';
 import type { ParcelRequest, Trip } from '@/lib/types';
+import { tripRequestFor, type ListingRequest } from '@/lib/listingRequests';
+import RequestConversationLink from './RequestConversationLink';
 
-export default function TravellerSuggestions({ parcel, trips, busy, requestedTripIds, onRequest }: {
- parcel: ParcelRequest; trips: Trip[]; busy: boolean; requestedTripIds: string[]; onRequest: (tripId: string) => void;
+export default function TravellerSuggestions({ parcel, trips, busy, requests, viewerId, onRequest }: {
+ parcel: ParcelRequest; trips: Trip[]; busy: boolean; requests: ListingRequest[]; viewerId: string; onRequest: (tripId: string) => void;
 }) {
  const {lang} = useLang(), s = journeyCopy[lang];
  const [expanded, setExpanded] = useState(false);
@@ -20,6 +22,7 @@ export default function TravellerSuggestions({ parcel, trips, busy, requestedTri
  return <div className="mt-4">
   <div className="space-y-3">{(expanded ? trips : trips.slice(0,3)).map(trip => {
    const estimate = estimatedCarryingFee(parcel, trip);
+   const request = tripRequestFor(requests, trip.id, parcel.id);
    const capacity = parcel.weightKg == null ? s.weightCheck : trip.remainingKg >= parcel.weightKg ? s.spaceFit : s.spaceCheck;
    return <article key={trip.id} className="card p-5" aria-label={`${trip.travelerName}: ${trip.fromCity} → ${trip.toCity}`}>
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -32,7 +35,7 @@ export default function TravellerSuggestions({ parcel, trips, busy, requestedTri
      {[sameCities(parcel,trip) ? s.cities : s.countryRoute, s.dateFit, s.itemsFit, capacity].map(reason => <li key={reason} className="flex items-center gap-1"><Check size={13} aria-hidden/>{reason}</li>)}
     </ul>
     {trip.notes && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted">{trip.notes}</p>}
-    <button type="button" className="btn-primary mt-4 w-full min-h-11 sm:w-auto" disabled={busy} onClick={() => onRequest(trip.id)}>{requestedTripIds.includes(trip.id) ? s.conversation : s.request}</button>
+    {request ? <RequestConversationLink request={request} viewerId={viewerId} className="mt-4 w-full sm:w-auto" /> : <button type="button" className="btn-primary mt-4 w-full min-h-11 sm:w-auto" disabled={busy} onClick={() => onRequest(trip.id)}>{s.request}</button>}
    </article>;
   })}</div>
   <p className="mt-3 text-xs text-muted">{s.estimateHelp}</p>

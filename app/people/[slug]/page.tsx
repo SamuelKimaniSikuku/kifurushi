@@ -23,7 +23,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import Toast from "@/components/ui/Toast";
 import RequestStatusError from "@/components/RequestStatusError";
 import { useListingRequests } from "@/lib/useListingRequests";
-import { parcelRequestFor } from "@/lib/listingRequests";
+import { parcelRequestFor, tripRequestFor } from "@/lib/listingRequests";
 import { conversationHref } from "@/lib/matching";
 import { useSession } from "@/lib/auth";
 import {
@@ -65,10 +65,10 @@ export default function PersonProfilePage({
   const [person, setPerson] = useState<PersonProfile | null>(null);
   const [ready, setReady] = useState(false);
   const [toast, setToast] = useState("");
-  const [requestedIds, setRequestedIds] = useState<Set<string>>(new Set());
   const { session, loading: authLoading } = useSession();
   const requests = useListingRequests(session?.userId, authLoading);
   const [offering, setOffering] = useState(false);
+  const [requesting, setRequesting] = useState(false);
 
   const { slug } = params;
 
@@ -80,18 +80,24 @@ export default function PersonProfilePage({
   }, [slug]);
 
   async function handleRequest(trip: Trip) {
-    if (!(await gate())) return;
+    if (requesting) return;
+    setRequesting(true);
     try {
+      if (!(await gate())) return;
+      const existing = tripRequestFor(await requests.refresh(), trip.id);
+      if (existing) { router.push(conversationHref(existing.id)); return; }
       const [myParcel] = await fetchMyOpenParcels();
       if (!myParcel) {
         router.push("/post/parcel?then=request");
         return;
       }
-      await requestMatch(trip.id, myParcel.id);
-      setRequestedIds((prev) => new Set(prev).add(trip.id));
-      setToast(`Request sent to ${trip.travelerName}. Track it in your dashboard.`);
+      const outcome = await requestMatch(trip.id, myParcel.id);
+      await requests.refresh().catch(() => {});
+      setToast(outcome === "created" ? `Request sent to ${trip.travelerName}. Track it in your dashboard.` : "You already have a conversation for this trip. Open it from your dashboard.");
     } catch {
       setToast("Could not send the request — please try again.");
+    } finally {
+      setRequesting(false);
     }
   }
 
@@ -217,6 +223,8 @@ export default function PersonProfilePage({
         </div>
       </header>
 
+      {requests.error && <RequestStatusError retry={requests.refresh} />}
+
       {person.upcomingTrips.length > 0 && (
         <section className="mt-10">
           <h2 className="flex items-center gap-2 font-display text-2xl font-bold tracking-tight text-forest md:text-3xl">
@@ -239,7 +247,11 @@ export default function PersonProfilePage({
                 key={t.id}
                 trip={t}
                 onRequest={handleRequest}
-                requested={requestedIds.has(t.id)}
+                request={requests.forTrip(t.id)}
+                viewerId={session?.userId}
+                checkingRequest={requests.loading}
+                working={requesting}
+                mine={t.travelerId === session?.userId}
               />
             ))}
           </div>
@@ -248,7 +260,6 @@ export default function PersonProfilePage({
 
       {person.openParcels.length > 0 && (
         <section className="mt-10">
-          {requests.error && <RequestStatusError retry={requests.refresh} />}
           <h2 className="flex items-center gap-2 font-display text-2xl font-bold tracking-tight text-forest md:text-3xl">
             <Package size={22} strokeWidth={2} className="shrink-0 text-clay" aria-hidden />
             Open parcel requests

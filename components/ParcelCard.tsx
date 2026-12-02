@@ -15,7 +15,7 @@ import ShareListing from "@/components/ShareListing";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
 import type { ListingRequest } from "@/lib/listingRequests";
 import { listingRequestCopy } from "@/lib/locales/listingRequests";
-import { conversationHref } from "@/lib/matching";
+import RequestConversationLink from "@/components/RequestConversationLink";
 
 export default function ParcelCard({
   parcel,
@@ -158,11 +158,7 @@ export default function ParcelCard({
         </div>
       ) : (
         <div className="mt-auto flex items-stretch justify-end gap-2 pt-1">
-          {request ? <Link href={conversationHref(request.id)}
-            className="inline-flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-success-bg px-3 py-2.5 text-center text-sm font-semibold text-forest hover:bg-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2">
-            <span>{request.status === "requested" && request.requesterId === viewerId ? rc.sent : rc.statuses[request.status]}</span>
-            <span className="text-xs underline underline-offset-2">{rc.view} →</span>
-          </Link> : onOffer && (requested ? (
+          {request ? <RequestConversationLink request={request} viewerId={viewerId} /> : onOffer && (requested ? (
             <button
               type="button"
               disabled

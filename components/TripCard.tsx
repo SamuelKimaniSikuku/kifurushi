@@ -14,6 +14,9 @@ import ShareListing from "@/components/ShareListing";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
 import { safetyCopy } from "@/lib/locales/safety";
 import { capacityCopy } from "@/lib/locales/capacity";
+import type { ListingRequest } from "@/lib/listingRequests";
+import { listingRequestCopy } from "@/lib/locales/listingRequests";
+import RequestConversationLink from "@/components/RequestConversationLink";
 
 export default function TripCard({
   trip,
@@ -23,6 +26,9 @@ export default function TripCard({
   pending = 0,
   working = false,
   detailsHref,
+  request,
+  viewerId,
+  checkingRequest = false,
 }: {
   trip: Trip;
   onRequest?: (trip: Trip) => void;
@@ -31,10 +37,14 @@ export default function TripCard({
   pending?: number;
   working?: boolean;
   detailsHref?: string;
+  request?: ListingRequest;
+  viewerId?: string;
+  checkingRequest?: boolean;
 }) {
   const t = useT();
   const { lang } = useLang();
   const capacity = capacityCopy[lang];
+  const rc = listingRequestCopy[lang];
   const full = trip.remainingKg <= 0;
   const date = new Date(`${trip.departDate}T12:00:00`).toLocaleDateString(lang, {
     weekday: "short",
@@ -179,6 +189,7 @@ export default function TripCard({
         </div>
       ) : (
         <div className="mt-auto flex items-stretch justify-end gap-2 pt-1">
+          {request ? <RequestConversationLink request={request} viewerId={viewerId} /> : <>
           {detailsHref && <Link href={detailsHref} className="btn-accent min-w-0 flex-1 px-3">{safetyCopy[lang].viewTrip}</Link>}
           {onRequest && (requested ? (
             <button
@@ -190,10 +201,11 @@ export default function TripCard({
               {t.browse.requestSent}
             </button>
           ) : (
-            <button className="btn-accent min-w-0 flex-1 px-3" disabled={working} onClick={() => onRequest(trip)}>
-              {t.browse.requestTraveller}
+            <button className="btn-accent min-w-0 flex-1 px-3" disabled={working || checkingRequest} onClick={() => onRequest(trip)}>
+              {checkingRequest ? rc.checking : t.browse.requestTraveller}
             </button>
           ))}
+          </>}
           {shareAction}
         </div>
       )}

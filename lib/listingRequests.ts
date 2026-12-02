@@ -10,8 +10,16 @@ export interface ListingRequest {
 }
 
 /** Prefer a current conversation over older declined/cancelled attempts. */
-export function parcelRequestFor(requests: ListingRequest[], parcelId: string, tripId?: string) {
+function preferredRequest(requests: ListingRequest[]) {
   const closed = (request: ListingRequest) => ["declined", "cancelled", "released"].includes(request.status);
-  return requests.filter(request => request.parcelId === parcelId && (!tripId || request.tripId === tripId))
+  return [...requests]
     .sort((a, b) => Number(closed(a)) - Number(closed(b)) || b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))[0];
+}
+
+export function parcelRequestFor(requests: ListingRequest[], parcelId: string, tripId?: string) {
+  return preferredRequest(requests.filter(request => request.parcelId === parcelId && (!tripId || request.tripId === tripId)));
+}
+
+export function tripRequestFor(requests: ListingRequest[], tripId: string, parcelId?: string) {
+  return preferredRequest(requests.filter(request => request.tripId === tripId && (!parcelId || request.parcelId === parcelId)));
 }
