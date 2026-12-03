@@ -260,3 +260,31 @@ Test on a fresh isolated database after `engagement-bootstrap.sql` and the new
 migration with `tests/safety/platform-reviews.test.sql`. Worker tests mock email
 sending and cover preview mode, changed eligibility, failures, retries and
 participant deduplication. No customer data or real emails are used.
+
+## Parcel journey email updates
+
+Deploy `parcel-journey-emails` with its shared notification, incident and email
+copy helpers (`verify_jwt=false`; the existing DELIVERY_HOOK_SECRET authenticates
+the worker). Apply `20261203064129_parcel_journey_emails.sql` afterwards. The
+migration securely copies the existing database hook credential into Vault; no
+new email provider or secret is needed. It schedules a once-per-minute dispatcher.
+
+New traveller reports and guarded picked_up/in_transit/delivered transitions queue
+one sender email per match and milestone. Historical journeys are not enrolled.
+The old one-shot milestone webhook is disabled atomically with the new triggers;
+other match/message emails remain unchanged. Collection does not claim inspection,
+and arrival does not claim confirmed receipt. Emails link to the exact journey
+and chat, in the sender's saved language (English, French or Swahili).
+
+The private queue freezes email contents, leases each item and keeps stage order.
+Existing notification accounting and provider idempotency handle retries. Failed
+sends retry after five minutes; interrupted workers after eleven minutes. After
+12 attempts or 23 hours since the first attempt, an uncertain send is retained as
+failed rather than resending outside the provider's 24-hour idempotency window.
+Cancelled, held and receipt-confirmed deliveries suppress outdated queued updates.
+Only the service role can process the queue; members cannot read recipient emails.
+
+Use a new disposable local database with `journey-email-bootstrap.sql`, then run
+`journey-emails.test.sql`. Vault, scheduler and network requests are local stubs.
+Run `node --test tests/*.test.cjs` for templates, recipients, auth and retry tests.
+No test invokes a real customer's shipment update or sends a real email.
