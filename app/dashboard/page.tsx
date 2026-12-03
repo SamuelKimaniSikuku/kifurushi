@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Gift, Hand, Package, Plane, Star, MessageSquare, ArrowRight,
+  Gift, Hand, Package, Plane, Star,
 } from "lucide-react";
 import {
   fetchSession, fetchMembership, signOut, Session, Membership,
@@ -13,11 +13,10 @@ import {
   fetchMoneyTotals, fetchMyMatches, fetchVerification, isAdmin, MatchDetail,
   MoneyTotals, VerificationState,
 } from "@/lib/db";
-import PlatformReviewInvitation from "@/components/PlatformReviewInvitation";
+import DashboardOverview from "@/components/DashboardOverview";
 import ParcelTracking from '@/components/ParcelTracking';
-import { dashboardSection, filterTrackedParcels, type DashboardSection } from '@/lib/parcelTracking';
+import { dashboardSection, type DashboardSection } from '@/lib/parcelTracking';
 import { trackingCopy } from '@/lib/locales/tracking';
-import NextSteps from "@/components/NextSteps";
 import DeliveryInbox from "@/components/DeliveryInbox";
 import { inboxCopy } from "@/lib/locales/inbox";
 import RatingsFeedback from "@/components/RatingsFeedback";
@@ -139,8 +138,8 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!ready) return;
     const hash = window.location.hash.slice(1);
-    if (section === "deliveries") {
-      // Old dashboard links may restore a scroll position several cards down.
+    if (["overview", "deliveries", "tracking"].includes(section)) {
+      // Start each main view at its heading, including after sign-in or a chat return.
       requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" }));
     }
     if (hash === "whatsapp" || hash.startsWith("review-")) {
@@ -150,7 +149,7 @@ export default function DashboardPage() {
 
   if (loadError) return <div className="mx-auto max-w-4xl px-4 py-10">
     <section id="ratings" className="card p-6">
-      <h1 className="font-display text-2xl font-bold text-forest">{reviewText.title}</h1>
+      <h1 className="font-display text-2xl font-bold text-forest">{trackingText.overview}</h1>
       <p role="alert" className="mt-3 text-sm text-danger">{reviewText.dashboardError}</p>
       <button type="button" className="btn-primary mt-4" onClick={() => setLoadAttempt((n) => n + 1)}>{reviewText.retry}</button>
     </section>
@@ -161,14 +160,14 @@ export default function DashboardPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 sm:py-6">
       {section!=='overview'&&<h1 className="sr-only">{section==='tracking'?trackingText.tracking:section==='deliveries'?trackingText.chats:section==='ratings'?inboxText.ratings:inboxText.account}</h1>}
-      <div className={`${section==='overview'?'flex':'hidden'} flex-wrap items-center justify-between gap-3`}>
-        <div>
-          <h1 className="flex items-center gap-2.5 font-display text-3xl font-bold tracking-tight text-forest md:text-4xl">
+      <div className={`${section==='overview'?'flex':'hidden'} mb-5 flex-wrap items-center justify-between gap-4 sm:mb-6`}>
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2.5 break-words font-display text-2xl font-bold tracking-tight text-forest sm:text-3xl">
             Karibu, {session.name.split(" ")[0]}
             <Hand size={20} strokeWidth={2} className="text-clay" aria-hidden />
           </h1>
-          <p className="mt-1 text-sm text-muted">
-            {session.email}
+          <p className="mt-2 flex flex-wrap items-center gap-y-1 text-sm text-muted">
+            <span className="break-all">{session.email}</span>
             {membership?.status === "member" ? (
               membership.isTrial ? (
                 // Full access, nothing paid — say which, and when it ends.
@@ -204,9 +203,9 @@ export default function DashboardPage() {
             ) : null}
           </p>
         </div>
-        <div className="flex gap-2">
-          <Link href="/post/trip" className="btn-ghost"><Plane size={17} aria-hidden />{inboxText.postTrip}</Link>
-          <Link href="/post/parcel" className="btn-primary"><Package size={17} aria-hidden />{inboxText.sendParcel}</Link>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <Link href="/post/trip" className="btn-ghost flex-1 px-3 sm:flex-none sm:px-5"><Plane size={17} className="shrink-0" aria-hidden />{inboxText.postTrip}</Link>
+          <Link href="/post/parcel" className="btn-primary flex-1 px-3 sm:flex-none sm:px-5"><Package size={17} className="shrink-0" aria-hidden />{inboxText.sendParcel}</Link>
         </div>
       </div>
 
@@ -222,14 +221,7 @@ export default function DashboardPage() {
 
       {refreshError&&<p role="status" className="mb-3 text-sm text-danger">{trackingText.refreshError} <button type="button" className="underline" onClick={()=>void refreshMatches()}>{trackingText.refresh}</button></p>}
       <section hidden={section !== 'overview'} aria-label={trackingText.overview}>
-        <p className="mb-4 text-muted">{trackingText.intro}</p>
-        <div className="mb-5 grid gap-3 sm:grid-cols-2">
-          <a href="#deliveries" className="card flex min-h-28 items-center gap-4 p-5 hover:border-leaf"><MessageSquare className="text-leaf" aria-hidden/><div className="flex-1"><h2 className="font-bold text-forest">{trackingText.chats}</h2><p className="mt-1 text-sm text-muted">{trackingText.chatHint}</p></div><ArrowRight size={18} aria-hidden/></a>
-          <a href="#tracking" className="card flex min-h-28 items-center gap-4 p-5 hover:border-leaf"><Package className="text-leaf" aria-hidden/><div className="flex-1"><h2 className="font-bold text-forest">{trackingText.tracking} <span className="ml-1 rounded-full bg-success-bg px-2 text-sm">{filterTrackedParcels(matches,'active').length}</span></h2><p className="mt-1 text-sm text-muted">{trackingText.trackingHint}</p></div><ArrowRight size={18} aria-hidden/></a>
-        </div>
-        <NextSteps matches={matches} userId={session.userId} />
-        <div className="mb-5 flex flex-wrap gap-3"><a href="#ratings" className="btn-ghost">{inboxText.ratings}</a><a href="#account" className="btn-ghost">{inboxText.account}</a><Link href="/dashboard/listings" className="btn-ghost">{inboxText.listings}</Link></div>
-        {matches.some(m => m.status === "released") && <PlatformReviewInvitation key={session.userId} userId={session.userId} />}
+        <DashboardOverview matches={matches} userId={session.userId} />
       </section>
       <section id="deliveries" hidden={section !== "deliveries"} className="scroll-mt-24" aria-label={trackingText.chats}>
         <DeliveryInbox matches={matches} myUserId={session.userId} active={section === "deliveries"}

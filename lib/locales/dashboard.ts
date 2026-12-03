@@ -1,0 +1,51 @@
+import type { Lang } from '../i18n';
+
+const en = {
+  intro: 'Reply to requests. Follow your parcels.',
+  requests: 'Requests to answer', requestsHint: 'People waiting to hear from you.',
+  reply: 'Reply', allChats: 'All chats', reviewRequest: 'Review request',
+  noRequests: 'No requests waiting for your reply',
+  noRequestsHint: 'New requests from senders and travellers will appear here.',
+  sent: (n: number) => `${n} request${n === 1 ? '' : 's'} sent · waiting for a reply`,
+  moreRequests: (n: number) => `See all ${n} requests`,
+  parcels: 'Your parcels', parcelsHint: 'Accepted bookings and their latest updates.',
+  allParcels: 'View all', noParcels: 'No active parcels yet',
+  noParcelsHint: 'Once a booking is accepted, follow its journey here.',
+  findTraveller: 'Find a traveller', findParcel: 'Find a parcel to carry',
+  update: 'Update journey', details: 'View details', receipt: 'Confirm receipt',
+  yourAccount: 'Your account', listings: 'My listings', reviews: 'Reviews', account: 'Account settings',
+};
+
+export const dashboardCopy: Record<Lang, typeof en> = {
+  en,
+  fr: {
+    intro: 'Répondez aux demandes. Suivez vos colis.',
+    requests: 'Demandes à traiter', requestsHint: 'Ces personnes attendent votre réponse.',
+    reply: 'Répondre', allChats: 'Toutes les discussions', reviewRequest: 'Voir la demande',
+    noRequests: 'Aucune demande en attente de votre réponse',
+    noRequestsHint: 'Les nouvelles demandes des expéditeurs et voyageurs apparaîtront ici.',
+    sent: n => `${n} demande${n === 1 ? '' : 's'} envoyée${n === 1 ? '' : 's'} · réponse attendue`,
+    moreRequests: n => `Voir les ${n} demandes`,
+    parcels: 'Vos colis', parcelsHint: 'Réservations acceptées et dernières nouvelles.',
+    allParcels: 'Tout voir', noParcels: 'Aucun colis en cours',
+    noParcelsHint: 'Une fois la réservation acceptée, suivez son parcours ici.',
+    findTraveller: 'Trouver un voyageur', findParcel: 'Trouver un colis à transporter',
+    update: 'Mettre à jour le parcours', details: 'Voir les détails', receipt: 'Confirmer la réception',
+    yourAccount: 'Votre compte', listings: 'Mes annonces', reviews: 'Avis', account: 'Paramètres du compte',
+  },
+  sw: {
+    intro: 'Jibu maombi. Fuatilia vifurushi vyako.',
+    requests: 'Maombi ya kujibu', requestsHint: 'Watu wanaosubiri jibu lako.',
+    reply: 'Jibu', allChats: 'Mazungumzo yote', reviewRequest: 'Angalia ombi',
+    noRequests: 'Hakuna maombi yanayosubiri jibu lako',
+    noRequestsHint: 'Maombi mapya kutoka kwa watumaji na wasafiri yataonekana hapa.',
+    sent: n => `Maombi ${n} yametumwa · yanasubiri majibu`,
+    moreRequests: n => `Ona maombi yote ${n}`,
+    parcels: 'Vifurushi vyako', parcelsHint: 'Makubaliano yaliyokubaliwa na taarifa za karibuni.',
+    allParcels: 'Ona vyote', noParcels: 'Hakuna vifurushi vinavyoendelea',
+    noParcelsHint: 'Baada ya ombi kukubaliwa, fuatilia safari yake hapa.',
+    findTraveller: 'Tafuta msafiri', findParcel: 'Tafuta kifurushi cha kubeba',
+    update: 'Sasisha safari', details: 'Ona maelezo', receipt: 'Thibitisha kupokea',
+    yourAccount: 'Akaunti yako', listings: 'Matangazo yangu', reviews: 'Maoni', account: 'Mipangilio ya akaunti',
+  },
+};
