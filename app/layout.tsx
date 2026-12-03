@@ -3,6 +3,8 @@ import NotificationVisit from "@/components/NotificationVisit";
 import type { Metadata } from "next";
 import "./fonts.css";
 import "./globals.css";
+import ChatUnreadProvider from '@/components/ChatUnreadProvider';
+import AppVersionNotice from '@/components/AppVersionNotice';
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
@@ -73,12 +75,15 @@ export default function RootLayout({
           Skip to content
         </a>
         <LanguageProvider>
+          <ChatUnreadProvider>
           <Suspense fallback={null}><NotificationVisit /></Suspense>
           <div className="kente-strip" />
           <Nav />
+          <AppVersionNotice />
           <main id="main" className="min-h-[70vh]">{children}</main>
           <Footer />
           <WhatsAppButton />
+        </ChatUnreadProvider>
         </LanguageProvider>
       </body>
     </html>

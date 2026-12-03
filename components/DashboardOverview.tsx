@@ -3,20 +3,28 @@
 import Link from 'next/link';
 import { ArrowRight, Check, List, MessageSquare, Package, Settings, Star } from 'lucide-react';
 import type { MatchDetail } from '@/lib/db';
-import { dashboardOverview } from '@/lib/dashboardOverview';
+import { dashboardOverview, requestAge } from '@/lib/dashboardOverview';
 import { deliveryPath } from '@/lib/deliveryReturn';
 import { useLang } from '@/lib/i18n';
 import { dashboardCopy } from '@/lib/locales/dashboard';
 import { trackingCopy } from '@/lib/locales/tracking';
 import { nextJourneyStage, trackingStage } from '@/lib/parcelTracking';
 import { displayWeight } from '@/lib/parcelContents';
+import { useUnreadChats } from './ChatUnreadProvider';
 import PlatformReviewInvitation from './PlatformReviewInvitation';
 
 const textLink = 'inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-semibold text-forest underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf';
 
 export default function DashboardOverview({ matches, userId }: { matches: MatchDetail[]; userId: string }) {
   const { lang } = useLang(), s = dashboardCopy[lang], t = trackingCopy[lang];
-  const { requests, parcels, sentCount } = dashboardOverview(matches, userId);
+  const { requests, parcels, sent } = dashboardOverview(matches, userId);
+
+  const unread = useUnreadChats();
+  const ageLabel = (m: MatchDetail) => {
+    const age = requestAge(m.createdAt);
+    return age ? new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-age.value, age.unit) : null;
+  };
+  const unreadBadge = (id: string) => unread.has(id) ? <span className="rounded-full bg-warn-bg px-2 py-1 text-[11px] font-semibold text-warn">{s.newMessage}</span> : null;
 
   return <div data-testid="dashboard-overview">
     <p className="mb-5 text-sm text-muted sm:text-base">{s.intro}</p>
@@ -39,9 +47,10 @@ export default function DashboardOverview({ matches, userId }: { matches: MatchD
                 <h3 className="break-words font-body text-sm font-semibold text-ink">{m.counterpartyName}</h3>
                 <p className="mt-1 break-words text-sm text-muted">{m.route}</p>
                 {m.parcelTitle && <p className="mt-1 line-clamp-2 break-words text-sm text-muted">{m.parcelTitle}</p>}
+                {ageLabel(m) && <p className="mt-1 text-xs text-muted">{s.requestedAge(ageLabel(m)!)}</p>}
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
                   <a href={deliveryPath(m.id)} className="btn-primary px-4 text-sm">{s.reviewRequest}<ArrowRight size={15} aria-hidden /></a>
-                  <a href={deliveryPath(m.id, 'messages')} className={textLink}><MessageSquare size={15} aria-hidden />{s.reply}</a>
+                  <a href={deliveryPath(m.id, 'messages')} className={textLink}><MessageSquare size={15} aria-hidden />{s.reply}{unreadBadge(m.id)}</a>
                 </div>
               </div>
             </div>
@@ -51,9 +60,16 @@ export default function DashboardOverview({ matches, userId }: { matches: MatchD
           <p className="font-semibold text-forest">{s.noRequests}</p>
           <p className="mt-1 max-w-sm text-sm text-muted">{s.noRequestsHint}</p>
         </div>}
-        {(requests.length > 3 || sentCount > 0) && <div className="flex flex-col items-start border-t border-line bg-sand/50 px-5 py-2 sm:px-6">
-          {requests.length > 3 && <a href="#deliveries" className={textLink}>{s.moreRequests(requests.length)}<ArrowRight size={15} aria-hidden /></a>}
-          {sentCount > 0 && <a href="#deliveries" className={`${textLink} text-muted`}>{s.sent(sentCount)}<ArrowRight size={15} className="shrink-0" aria-hidden /></a>}
+        {requests.length > 3 && <div className="border-t border-line px-5 py-2 sm:px-6"><a href="#deliveries" className={textLink}>{s.moreRequests(requests.length)}<ArrowRight size={15} aria-hidden /></a></div>}
+        {sent.length > 0 && <div className="border-t border-line bg-sand/50 px-5 py-4 sm:px-6">
+          <h3 className="mb-3 font-body text-sm font-semibold text-forest">{s.sentTitle}</h3>
+          <ul className="space-y-4">{sent.slice(0, 3).map(m => <li key={m.id}>
+            <p className="break-words text-sm font-medium text-ink">{s.waitingFor(m.counterpartyName)}</p>
+            <p className="mt-1 break-words text-xs text-muted">{m.route}{m.parcelTitle ? ` · ${m.parcelTitle}` : ''}</p>
+            {ageLabel(m) && <p className="mt-1 text-xs text-muted">{s.sentAge(ageLabel(m)!)}</p>}
+            <a href={deliveryPath(m.id, 'messages')} className={textLink}><MessageSquare size={15} aria-hidden />{t.openChat}{unreadBadge(m.id)}</a>
+          </li>)}</ul>
+          {sent.length > 3 && <a href="#deliveries" className={textLink}>{s.moreSent(sent.length)}<ArrowRight size={15} aria-hidden /></a>}
         </div>}
       </section>
 
@@ -68,7 +84,10 @@ export default function DashboardOverview({ matches, userId }: { matches: MatchD
         {parcels.length ? <ul className="divide-y divide-line border-t border-line">
           {parcels.slice(0, 3).map(m => {
             const stage = trackingStage(m);
-            const action = stage === 'problem' ? s.details : stage === 'arrived' && m.role === 'sender' && m.canReportReceipt ? s.receipt : nextJourneyStage(m) ? s.update : t.track;
+            const next = nextJourneyStage(m);
+            const needsVerification = !!next && !m.travelerVerified;
+            const action = stage === 'problem' ? s.details : stage === 'arrived' && m.role === 'sender' && m.canReportReceipt ? s.receipt : needsVerification ? t.verify : next === 'collected' ? t.collectAction : next === 'in_transit' ? t.transitAction : next === 'arrived' ? t.arriveAction : t.track;
+            const actionHref = needsVerification ? `/verify?next=${encodeURIComponent(deliveryPath(m.id))}` : deliveryPath(m.id);
             return <li key={m.id} className="px-5 py-4 sm:px-6">
               <div className="flex items-start gap-3">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-success-bg text-leaf"><Package size={20} aria-hidden /></span>
@@ -80,8 +99,8 @@ export default function DashboardOverview({ matches, userId }: { matches: MatchD
                   <p className="mt-1 break-words text-sm text-muted">{m.route}{m.parcelWeightKg != null ? ` · ${displayWeight(m.parcelWeightKg)}` : ''}</p>
                   <p className="mt-1 break-words text-xs text-muted">{m.role === 'traveler' ? t.carrying : t.sending} {m.counterpartyName}</p>
                   <div className="mt-1 flex flex-wrap gap-x-4">
-                    <a href={deliveryPath(m.id)} className={textLink}>{action}<ArrowRight size={15} aria-hidden /></a>
-                    <a href={deliveryPath(m.id, 'messages')} className={textLink}><MessageSquare size={15} aria-hidden />{t.openChat}</a>
+                    <a href={actionHref} className={textLink}>{action}<ArrowRight size={15} className="shrink-0" aria-hidden /></a>
+                    <a href={deliveryPath(m.id, 'messages')} className={textLink}><MessageSquare size={15} aria-hidden />{t.openChat}{unreadBadge(m.id)}</a>
                   </div>
                 </div>
               </div>

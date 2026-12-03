@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,f);
-const {dashboardOverview}=require('../lib/dashboardOverview.ts');
+const {dashboardOverview,requestAge}=require('../lib/dashboardOverview.ts');
 const {trackingStage}=require('../lib/parcelTracking.ts');
 const base={id:'incoming',status:'requested',requesterId:'other',requestAvailability:'available',role:'traveler',updatedAt:'2026-12-03T08:00:00Z'};
 
@@ -15,7 +15,7 @@ test('overview separates incoming and outgoing requests, excluding closed and un
     {...base,id:'cancelled',status:'cancelled'},
   ],'me');
   assert.deepEqual(view.requests.map(m=>m.id),['old','incoming','unknown']);
-  assert.equal(view.sentCount,1);
+  assert.deepEqual(view.sent.map(m=>m.id),['outgoing']);
   assert.equal(view.parcels.length,0);
 });
 
@@ -32,5 +32,15 @@ test('accepted parcels appear as actual journeys, with held parcels first even a
 });
 
 test('empty dashboard has no invented activity',()=>{
-  assert.deepEqual(dashboardOverview([],'me'),{requests:[],sentCount:0,parcels:[]});
+  assert.deepEqual(dashboardOverview([],'me'),{requests:[],sent:[],parcels:[]});
+});
+
+
+test('request age uses the original date, handles missing dates and clamps clock skew',()=>{
+  const now=Date.parse('2026-12-03T08:00:00Z');
+  assert.deepEqual(requestAge('2026-12-01T08:00:00Z',now),{value:2,unit:'day'});
+  assert.deepEqual(requestAge('2026-12-03T06:00:00Z',now),{value:2,unit:'hour'});
+  assert.deepEqual(requestAge('2026-12-04T08:00:00Z',now),{value:0,unit:'hour'});
+  assert.equal(requestAge(undefined,now),null);
+  assert.equal(requestAge('invalid',now),null);
 });

@@ -207,8 +207,13 @@
   .delivery-inbox { display: block; height: calc(100dvh - 150px); min-height: 400px; }
   .inbox-list { height: 100%; border-right: 0; }
   .inbox-main { display: none; }
+  /* Keep the update notice usable above a full-screen chat, without covering its controls. */
+  body:has(.inbox-mobile-open) .app-version-notice {
+    position: fixed; inset: 0 0 auto; z-index: 75; padding-top: env(safe-area-inset-top);
+  }
   .inbox-mobile-open .inbox-main {
-    display: block; position: fixed; inset: 0; z-index: 70; height: 100dvh;
+    display: block; position: fixed; inset: var(--app-version-notice-height, 0px) 0 0; z-index: 70;
+    height: calc(100dvh - var(--app-version-notice-height, 0px));
     background: white; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
   }
   .conversation-messages { padding: 10px 12px 12px; }

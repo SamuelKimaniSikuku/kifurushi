@@ -19,16 +19,21 @@ const base=process.env.KIFURUSHI_TEST_BASE||'http://127.0.0.1:3123';
    {id:id(5),status:'accepted',title:'Two bottles',name:'Angel'},
    {id:id(6),status:'released',title:'Delivered parcel',name:'Avery'},
   ];
+  const messages=[{id:id(90),match_id:id(3),sender_id:other,body:'Where is my parcel?',created_at:'2026-12-03T09:00:00Z',sender:{full_name:'Emmanuel'}},{id:id(91),match_id:id(4),sender_id:uid,body:'My own message',created_at:'2026-12-03T09:00:00Z',sender:{full_name:'Sample Traveller'}}];
+  let fakeVersion=null;
+  await page.route('**/api/app-version', route=>fakeVersion===null?route.fallback():route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({version:fakeVersion})}));
   const errors=[],writes=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
   await page.route('https://bltaaidjhpkmwnsprenu.supabase.co/**',async route=>{
    const req=route.request(),url=new URL(req.url()),path=url.pathname;let data=[];
    if(req.method()!=='GET')writes.push(path);
-   if(path==='/auth/v1/token')data=session;
+   if(path==='/rest/v1/messages'){
+    data=messages.filter(m=>(!url.searchParams.has('match_id')||url.searchParams.get('match_id')==='eq.'+m.match_id)&&(!url.searchParams.has('sender_id')||url.searchParams.get('sender_id')!=='neq.'+m.sender_id));
+   }else if(path==='/auth/v1/token')data=session;
    else if(path==='/auth/v1/user')data=user;
-   else if(path==='/rest/v1/matches')data=records.map(m=>({id:m.id,trip_id:'test-trip',parcel_id:m.id,requester_id:m.outgoing?uid:other,status:m.status,updated_at:'2026-12-03T08:00:00Z',code_hash:null,trip:{from_city:'Paris',to_city:'Nairobi',traveler_id:uid,remaining_kg:9,profile:{id:uid,full_name:'Sample Traveller'}},parcel:{sender_id:other,weight_kg:1,profile:{id:other,full_name:m.name}}}));
-   else if(path==='/rest/v1/rpc/my_parcel_tracking')data=records.map(m=>({match_id:m.id,title:m.title,route:m.route||'Paris → Nairobi',role:'traveler',partner_id:other,partner_name:m.name,traveler_verified:true,receipt:null,held:!!m.held,journey:m.stage?[{stage:m.stage,createdAt:'2026-12-03T08:00:00Z'}]:[]}));
+   else if(path==='/rest/v1/matches')data=records.map(m=>({id:m.id,trip_id:'test-trip',parcel_id:m.id,requester_id:m.outgoing?uid:other,status:m.status,created_at:new Date(Date.now()-2*86400000).toISOString(),updated_at:'2026-12-03T08:00:00Z',code_hash:null,trip:{from_city:'Paris',to_city:'Nairobi',traveler_id:uid,remaining_kg:9,profile:{id:uid,full_name:'Sample Traveller'}},parcel:{sender_id:other,weight_kg:1,profile:{id:other,full_name:m.name}}}));
+   else if(path==='/rest/v1/rpc/my_parcel_tracking')data=records.map(m=>({match_id:m.id,title:m.title,route:m.route||'Paris → Nairobi',role:m.role||'traveler',partner_id:other,partner_name:m.name,traveler_verified:m.verified!==false,receipt:null,held:!!m.held,journey:m.stage?[{stage:m.stage,createdAt:'2026-12-03T08:00:00Z'}]:[]}));
    else if(path==='/rest/v1/rpc/my_closed_conversations')data=records.filter(m=>m.closed).map(m=>m.id);
-   else if(path==='/rest/v1/rpc/my_delivery_feedback')data=records.map(m=>({match_id:m.id,can_review:m.status==='released',can_report_receipt:false,outcome:null,request_availability:m.availability||'available'}));
+   else if(path==='/rest/v1/rpc/my_delivery_feedback')data=records.map(m=>({match_id:m.id,can_review:m.status==='released',can_report_receipt:!!m.receiptAllowed,outcome:null,request_availability:m.availability||'available'}));
    else if(path==='/rest/v1/rpc/my_delivery_report')data={on_hold:false,my_verified:true,partner_verified:true,report:null};
    else if(path==='/rest/v1/rpc/delivery_booking_summary')data={contents:'Certificate',weight_kg:1,offers:[]};
    else if(path==='/rest/v1/rpc/match_contact')data=null;
@@ -50,9 +55,12 @@ const base=process.env.KIFURUSHI_TEST_BASE||'http://127.0.0.1:3123';
   await page.locator('button[type=submit]').click();
   const overview=page.getByTestId('dashboard-overview');await overview.getByRole('heading',{name:'Requests to answer 1',exact:true}).waitFor();
   const requests=overview.getByRole('region',{name:'Requests to answer 1'}),parcels=overview.getByRole('region',{name:'Your parcels 3'});
-  assert.equal(await requests.getByRole('listitem').count(),1);
+  assert.equal(await requests.getByRole('listitem').count(),2);
   assert.equal(await parcels.getByRole('listitem').count(),3);
-  await overview.getByText('1 request sent · waiting for a reply',{exact:true}).waitFor();
+  await overview.getByText('Waiting for Alex to accept',{exact:true}).waitFor();
+  await overview.getByText(/Sent (yesterday|2 days ago)/).waitFor();
+  await parcels.getByRole('listitem').filter({hasText:'Certificate'}).getByText('Unread message',{exact:true}).waitFor();
+  assert.equal(await parcels.getByRole('listitem').filter({hasText:'Clothes and shoes'}).getByText('Unread message',{exact:true}).count(),0);
   await parcels.getByText('Collected',{exact:true}).waitFor();await parcels.getByText('In transit',{exact:true}).waitFor();
   assert.equal(await parcels.getByText('Delivered parcel',{exact:true}).count(),0);
   await overview.getByRole('link',{name:'Review Kifurushi',exact:true}).waitFor();
@@ -72,6 +80,12 @@ const base=process.env.KIFURUSHI_TEST_BASE||'http://127.0.0.1:3123';
    }
    if(width===390)await page.screenshot({path:'/private/tmp/kifurushi-dashboard-mobile.png',fullPage:true});
   }
+  // Reading this thread clears the same badge on the dashboard and in navigation.
+  await parcels.getByRole('listitem').filter({hasText:'Certificate'}).getByRole('link',{name:'Open chat Unread message',exact:true}).click();
+  await page.getByRole('tabpanel',{name:/^Messages/}).getByText('Where is my parcel?',{exact:true}).waitFor();
+  await page.locator('nav[aria-label="Dashboard sections"]').getByRole('link',{name:'Dashboard',exact:true}).click();
+  await overview.waitFor();
+  assert.equal(await parcels.getByText('Unread message',{exact:true}).count(),0);
   await requests.getByRole('link',{name:'Reply',exact:true}).click();
   assert.equal(new URL(page.url()).hash,'#messages-'+id(1));
   await page.getByRole('tabpanel',{name:'Messages',exact:true}).waitFor();
@@ -85,9 +99,34 @@ const base=process.env.KIFURUSHI_TEST_BASE||'http://127.0.0.1:3123';
   await page.getByRole('heading',{name:'Track parcels',exact:true,level:2}).waitFor();
   assert.equal(new URL(page.url()).hash,'#tracking');
   await page.goBack();await overview.waitFor();
-  await parcels.getByRole('listitem').filter({hasText:'Certificate'}).getByRole('link',{name:'Update journey',exact:true}).click();
+  await parcels.getByRole('listitem').filter({hasText:'Certificate'}).getByRole('link',{name:'Mark in transit',exact:true}).click();
   assert.equal(new URL(page.url()).hash,'#delivery-'+id(3));
   await page.getByRole('button',{name:'Mark in transit',exact:true}).waitFor();
+  // A new release never reloads automatically, and a draft gets a choice before refresh.
+  fakeVersion='a'.repeat(40);
+  await page.goto(base+'/dashboard#messages-'+id(3));await page.reload();
+  const notice=page.getByRole('complementary',{name:'New version available',exact:true});
+  await notice.waitFor();
+  await page.setViewportSize({width:320,height:900});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'refresh notice overflows on mobile');
+  const draft=page.getByRole('textbox',{name:'Message Emmanuel',exact:true});
+  await draft.fill('Draft message kept while deciding whether to refresh');
+  await notice.getByRole('button',{name:'Refresh',exact:true}).click();
+  await notice.getByText('You have entered information on this page. Refreshing may clear it.',{exact:true}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('.inbox-main').getBoundingClientRect().top>=document.querySelector('.app-version-notice').getBoundingClientRect().bottom);
+  await page.screenshot({path:'/private/tmp/kifurushi-refresh-draft.png',fullPage:false});
+  await notice.getByRole('button',{name:'Keep editing',exact:true}).click();
+  assert.equal(await draft.inputValue(),'Draft message kept while deciding whether to refresh');
+  await notice.getByRole('button',{name:'Later',exact:true}).click();
+  await notice.waitFor({state:'hidden'});
+  assert.equal(await draft.inputValue(),'Draft message kept while deciding whether to refresh');
+  // A refresh without edited fields reloads this exact booking and keeps its hash.
+  await page.reload();await notice.waitFor();
+  fakeVersion=null;
+  await Promise.all([page.waitForNavigation(),notice.getByRole('button',{name:'Refresh',exact:true}).click()]);
+  await page.getByRole('textbox',{name:'Message Emmanuel',exact:true}).waitFor();
+  assert.equal(new URL(page.url()).hash,'#messages-'+id(3));
+  await notice.waitFor({state:'hidden'});
   // More than three requests remain reachable; unresolved deliveries survive chat archiving.
   records=[...Array.from({length:5},(_,i)=>({id:id(i+10),status:'requested',name:'Sender '+i,title:'Documents'})),{id:id(20),status:'accepted',name:'Case',title:'Parcel under review',held:true,closed:true}];
   await page.goto(base+'/dashboard#overview');await page.reload();
@@ -102,6 +141,15 @@ const base=process.env.KIFURUSHI_TEST_BASE||'http://127.0.0.1:3123';
   await overview.getByRole('navigation',{name:'Your account',exact:true}).getByRole('link',{name:'Reviews',exact:true}).click();
   assert.equal(new URL(page.url()).hash,'#ratings');
   await page.goto(base+'/dashboard#overview');
+  records=[{id:id(30),status:'accepted',name:'Sender',title:'Ready to collect'},
+   {id:id(31),status:'accepted',role:'sender',name:'Traveller',title:'Arrived parcel',stage:'arrived',receiptAllowed:true},
+   {id:id(32),status:'accepted',name:'Unverified',title:'Verification needed',stage:'collected',verified:false}];
+  await page.reload();await overview.waitFor();
+  await overview.getByRole('link',{name:'I’ve collected the parcel',exact:true}).waitFor();
+  await overview.getByRole('link',{name:'Confirm receipt',exact:true}).click();
+  await page.getByRole('button',{name:'Everything received',exact:true}).waitFor();
+  await page.goto(base+'/dashboard#overview');await overview.waitFor();
+  assert.equal(await overview.getByRole('link',{name:'Verify your identity to update the journey',exact:true}).getAttribute('href'),'/verify?next='+encodeURIComponent('/dashboard#delivery-'+id(32)));
   records=[];await page.reload();
   await overview.getByText('No requests waiting for your reply',{exact:true}).waitFor();
   await overview.getByText('No active parcels yet',{exact:true}).waitFor();
@@ -116,6 +164,6 @@ const base=process.env.KIFURUSHI_TEST_BASE||'http://127.0.0.1:3123';
   }
   assert.deepEqual(errors,[]);
   assert.equal(writes.some(p=>/cancel_booking|report_parcel_journey|set_conversation_closed|send_message/.test(p)),false);
-  console.log('PASS: request/parcel overview, exact chat and journey links, back navigation, overflow at 320–1280px, original fonts, empty/full/held cases and EN/FR/SW. No real API writes.');
+  console.log('PASS: shared unread/read state and update notice with protected draft; request/parcel overview, exact chat and journey links, back navigation, overflow at 320–1280px, original fonts, empty/full/held cases and EN/FR/SW. No real API writes.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

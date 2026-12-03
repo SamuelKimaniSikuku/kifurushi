@@ -7,9 +7,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Globe, Menu, Package, Plane, X } from "lucide-react";
 import { useSession } from "@/lib/auth";
-import { countUnreadChats, fetchIncomingChatActivity, type IncomingChatActivity } from "@/lib/chatNotifications";
-import { CHAT_READ_CHANGED, CHAT_READ_PREFIX } from "@/lib/inbox";
-import { ATTENTION_CHANGED } from "@/lib/attentionEvents";
+import { useUnreadChats } from './ChatUnreadProvider';
 import { useLang, useT, LANG_LABELS, LANG_FLAGS, type Lang } from "@/lib/i18n";
 
 function LanguageSwitcher({ compact }: { compact?: boolean }) {
@@ -127,52 +125,14 @@ export default function Nav() {
   const pathname = usePathname();
   const { session } = useSession();
   const [open, setOpen] = useState(false);
-  const [unreadChats, setUnreadChats] = useState(0);
+  const unreadChats = useUnreadChats().size;
   const mobileButton = useRef<HTMLButtonElement>(null);
   const t = useT();
-  const userId = session?.userId;
   const {lang}=useLang();
   const trackingText=trackingCopy[lang];
   const [dashboardTab,setDashboardTab]=useState('overview');
   useEffect(()=>{const sync=()=>setDashboardTab(dashboardSection(window.location.hash));sync();window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync);},[pathname]);
   const accountLinks=[{href:'/dashboard#overview',label:trackingText.overview,section:'overview'},{href:'/dashboard#deliveries',label:trackingText.chats,section:'deliveries'},{href:'/dashboard#tracking',label:trackingText.tracking,section:'tracking'}];
-
-  // The dashboard badge represents unread conversations, just like the inbox.
-  useEffect(() => {
-    setUnreadChats(0);
-    if (!userId) return;
-    let live = true;
-    let request = 0;
-    let activity: IncomingChatActivity = {};
-    const recount = () => { if (live) setUnreadChats(countUnreadChats(activity)); };
-    const load = async () => {
-      if (document.visibilityState !== "visible") return;
-      const current = ++request;
-      try {
-        const incoming = await fetchIncomingChatActivity(userId);
-        if (live && current === request) { activity = incoming; recount(); }
-      } catch { /* Retain the last successful snapshot on a temporary failure. */ }
-    };
-    const onStorage = (event: StorageEvent) => {
-      if (!event.key || event.key.startsWith(CHAT_READ_PREFIX)) recount();
-    };
-    void load();
-    const timer = setInterval(load, 30000);
-    window.addEventListener(CHAT_READ_CHANGED, recount);
-    window.addEventListener("storage", onStorage);
-    window.addEventListener(ATTENTION_CHANGED, load);
-    window.addEventListener("focus", load);
-    document.addEventListener("visibilitychange", load);
-    return () => {
-      live = false;
-      clearInterval(timer);
-      window.removeEventListener(CHAT_READ_CHANGED, recount);
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener(ATTENTION_CHANGED, load);
-      window.removeEventListener("focus", load);
-      document.removeEventListener("visibilitychange", load);
-    };
-  }, [userId, pathname]);
 
   // Grouped by object, not by role: everything about trips in one menu,
   // everything about parcels in the other. Each item carries a first-person
