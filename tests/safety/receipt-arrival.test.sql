@@ -101,6 +101,12 @@ select test.ok((public.my_delivery_feedback()->0->>'can_confirm_delivery')='fals
 select test.denied($q$select public.record_delivery_feedback('50000000-0000-4000-8000-000000000005','received')$q$,'report is open','receipt cannot resolve open complaint');
 select test.denied($q$select public.sender_confirm_delivery('50000000-0000-4000-8000-000000000005')$q$,'open delivery issue','legacy confirmation cannot bypass complaint');
 reset role;
+update private.delivery_reports set status='resolved',resolution='Issue reviewed and resolved.' where match_id='50000000-0000-4000-8000-000000000005';
+set local role authenticated;
+select test.ok((public.my_delivery_feedback()->0->>'can_confirm_delivery')='true','resolved complaint and recorded arrival enable receipt');
+select public.record_delivery_feedback('50000000-0000-4000-8000-000000000005','received');
+select test.ok((public.my_delivery_feedback()->0->>'outcome')='received','resolved complaint can become full receipt after arrival');
+reset role;
 rollback to arrived;
 set local role authenticated;
 select public.cancel_match('50000000-0000-4000-8000-000000000005');
