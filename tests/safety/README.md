@@ -288,3 +288,24 @@ Use a new disposable local database with `journey-email-bootstrap.sql`, then run
 `journey-emails.test.sql`. Vault, scheduler and network requests are local stubs.
 Run `node --test tests/*.test.cjs` for templates, recipients, auth and retry tests.
 No test invokes a real customer's shipment update or sends a real email.
+
+## Close conversations and cancel unused bookings
+
+Apply `20261203113712_close_conversations.sql` before publishing the chat actions.
+Closing a conversation saves a per-member preference across devices; it moves to
+History without deleting messages or changing the delivery. Reopen is explicit,
+and a new message also reopens it. Tracking and booking obligations remain visible.
+
+Cancellation records the actor and reason, releases reserved capacity, preserves
+the conversation in History, and adds a cancellation message. A traveller can
+correct an accidental Collected report only by explicitly confirming they do not
+have the parcel. The original report and a correction remain as evidence. Actual
+guarded collection, transit/arrival reports, placed online orders, receipt feedback
+and open safety issues require resolution instead. The old cancellation RPC uses
+the same guards, so an older client cannot skip the confirmation.
+
+Run `close-conversations.test.sql` after `journey-email-bootstrap.sql` and the new
+migration in a disposable local database. Also run the acceptance, tracking and
+journey email SQL regressions. `tests/browser/close-conversations.cjs` exercises
+close/reopen, History persistence, failure retry, accidental collection correction
+and the transit guard on mobile/desktop with all external requests intercepted.

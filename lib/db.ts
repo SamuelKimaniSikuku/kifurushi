@@ -642,6 +642,7 @@ export async function fetchMyOpenTrips(): Promise<MyListing[]> {
 // ---------------------------------------------------------------------------
 
 export interface MatchDetail {
+  chatClosed?: boolean;
   id: string;
   tripId: string;
   parcelId: string;
@@ -799,6 +800,9 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
   }));
   const { data: trackingRows, error: journeyError } = await supabase.rpc('my_parcel_tracking');
   if (journeyError) throw journeyError;
+  const { data: closedRows, error: closedError } = await supabase.rpc('my_closed_conversations');
+  if (closedError) throw closedError;
+  const closedChats = new Set<string>(Array.isArray(closedRows) ? closedRows : []);
   type TrackingContext = { match_id:string;title:string;route:string;role:MatchDetail['role'];partner_id:string;partner_name:string;traveler_verified:boolean;receipt:MatchDetail['trackingReceipt'];held:boolean;journey:JourneyReport[] };
   const tracking = new Map<string,TrackingContext>((Array.isArray(trackingRows)?trackingRows:[]).map((r:TrackingContext)=>[r.match_id,r]));
   return details.map((d) => {
@@ -809,6 +813,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
     // participant-scoped context, including an explicitly unset weight.
     return {
       ...d,
+      chatClosed: closedChats.has(d.id),
       journey: context?.journey ?? [],
       trackingReceipt: context?.receipt ?? null,
       journeyHeld: context?.held ?? false,
@@ -1088,6 +1093,16 @@ export async function fetchMatchWhatsapp(matchId: string): Promise<string | null
 
 export async function cancelMatch(matchId: string): Promise<void> {
   const { error } = await supabase.rpc("cancel_match", { p_match_id: matchId });
+  if (error) throw error;
+}
+
+export async function cancelBooking(matchId: string, reason: import('./conversationActions').CancellationReason, collectionMistake = false): Promise<void> {
+  const { error } = await supabase.rpc('cancel_booking', { p_match: matchId, p_reason: reason, p_collection_mistake: collectionMistake });
+  if (error) throw error;
+}
+
+export async function setConversationClosed(matchId: string, closed: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_conversation_closed', { p_match: matchId, p_closed: closed });
   if (error) throw error;
 }
 
