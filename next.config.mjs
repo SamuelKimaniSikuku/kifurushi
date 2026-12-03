@@ -1,4 +1,13 @@
 /** @type {import('next').NextConfig} */
+import { execFileSync } from 'node:child_process';
+
+// Compile the same public release ID into the page and its version endpoint.
+// Never compute a new timestamp per request or expose environment configuration.
+let appVersion = process.env.VERCEL_GIT_COMMIT_SHA || '';
+if (!appVersion) {
+  try { appVersion = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); }
+  catch { /* Version notices are disabled when no release ID is available. */ }
+}
 
 const securityHeaders = [
   // Force HTTPS for two years, including subdomains.
@@ -26,6 +35,7 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  env: { NEXT_PUBLIC_APP_VERSION: appVersion },
   poweredByHeader: false,
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];

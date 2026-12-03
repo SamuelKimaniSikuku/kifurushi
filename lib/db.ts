@@ -649,6 +649,7 @@ export interface MatchDetail {
   requesterId: string;
   status: MatchStatus;
   updatedAt: string;
+  createdAt?: string;
   /** The signed-in user's side of this match. */
   parcelTitle?: string;
   journey?: JourneyReport[];
@@ -694,7 +695,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
   const { data, error } = await supabase
     .from("matches")
     .select(
-      `id, trip_id, parcel_id, requester_id, status, updated_at, code_hash,
+      `id, trip_id, parcel_id, requester_id, status, created_at, updated_at, code_hash,
        trip:trips!matches_trip_id_fkey(from_city, to_city, traveler_id, space_kg, remaining_kg,
          profile:profiles!trips_traveler_id_fkey(id, full_name, id_verified)),
        parcel:parcels!matches_parcel_id_fkey(sender_id, description, weight_kg, purchase_mode, product_url,
@@ -709,6 +710,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
     parcel_id: string;
     requester_id: string;
     status: string;
+    created_at: string;
     updated_at: string;
     code_hash: string | null;
     trip: {
@@ -740,6 +742,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
       parcelId: row.parcel_id,
       requesterId: row.requester_id,
       status: row.status as MatchStatus,
+      createdAt: row.created_at,
       updatedAt: row.updated_at,
       role,
       counterpartyId: counterProfile?.id ?? null,
