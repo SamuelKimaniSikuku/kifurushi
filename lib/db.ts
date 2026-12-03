@@ -669,6 +669,7 @@ export interface MatchDetail {
   travelerVerified?: boolean;
   canReview?: boolean;
   canReportReceipt?: boolean;
+  canConfirmDelivery?: boolean;
   receiptOutcome?: "received" | "missing_items" | "not_received" | null;
 }
 
@@ -785,6 +786,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
   const states = new Map<string, {
     can_review: boolean;
     can_report_receipt: boolean;
+    can_confirm_delivery: boolean;
     outcome: MatchDetail["receiptOutcome"];
     parcel_weight_kg?: number | string | null;
     remaining_kg?: number | string | null;
@@ -835,6 +837,7 @@ export async function fetchMyMatches(): Promise<MatchDetail[]> {
       requestAvailability: state?.request_availability ?? "unknown",
       canReview: state?.can_review ?? d.status === "released",
       canReportReceipt: state?.can_report_receipt ?? false,
+      canConfirmDelivery: state?.can_confirm_delivery ?? false,
       receiptOutcome: state?.outcome ?? null,
     };
   });
@@ -1045,7 +1048,7 @@ export async function deliverNow(matchId: string): Promise<void> {
 /**
  * Sender-side release: skip the code ritual when the sender has confirmation
  * from the recipient by other means (call, WhatsApp, they live together).
- * Available from any post-acceptance state; recorded as released_via='sender'
+ * Available only after the traveller records arrival; recorded as released_via='sender'
  * so the audit trail distinguishes it from a code-confirmed release.
  */
 export async function senderConfirmDelivery(matchId: string): Promise<void> {

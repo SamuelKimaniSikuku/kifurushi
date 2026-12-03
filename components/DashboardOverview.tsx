@@ -86,7 +86,7 @@ export default function DashboardOverview({ matches, userId }: { matches: MatchD
             const stage = trackingStage(m);
             const next = nextJourneyStage(m);
             const needsVerification = !!next && !m.travelerVerified;
-            const action = stage === 'problem' ? s.details : stage === 'arrived' && m.role === 'sender' && m.canReportReceipt ? s.receipt : needsVerification ? t.verify : next === 'collected' ? t.collectAction : next === 'in_transit' ? t.transitAction : next === 'arrived' ? t.arriveAction : t.track;
+            const action = stage === 'problem' ? s.details : stage === 'arrived' && m.role === 'sender' && m.canConfirmDelivery ? s.receipt : needsVerification ? t.verify : next === 'collected' ? t.collectAction : next === 'in_transit' ? t.transitAction : next === 'arrived' ? t.arriveAction : t.track;
             const actionHref = needsVerification ? `/verify?next=${encodeURIComponent(deliveryPath(m.id))}` : deliveryPath(m.id);
             return <li key={m.id} className="px-5 py-4 sm:px-6">
               <div className="flex items-start gap-3">
