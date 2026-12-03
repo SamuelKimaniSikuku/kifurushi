@@ -106,7 +106,7 @@ export default function DeliveryOffer({match,myUserId,paused,refreshKey,action,a
   {current?.handover && <p className="mt-2 whitespace-pre-wrap break-words text-sm"><span className="font-medium text-forest">{current.status === 'accepted' ? j.arrangement : j.proposedArrangement}: </span>{current.handover}</p>}
   <p className="mt-3 text-xs font-semibold text-muted">{j.nextStep}</p>
   </>}
-  {compact&&match.status!=='requested'&&match.status!=='accepted'?<div className="mt-2 flex flex-wrap items-center gap-x-4">
+  {compact&&(!!match.journey?.length||(match.status!=='requested'&&match.status!=='accepted'))?<div className="mt-2 flex flex-wrap items-center gap-x-4">
     <a href={deliveryPath(match.id)} className="inline-flex min-h-11 items-center font-semibold text-forest underline">{trackingCopy[lang].track} →</a>
     <button type="button" className="min-h-11 text-xs text-muted underline" onClick={openAgreement}>{trackingCopy[lang].bookings}</button>
   </div>:<>  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">

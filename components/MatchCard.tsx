@@ -2,6 +2,7 @@
 import ShoppingVerificationNotice from './ShoppingVerificationNotice';
 import { isShoppingVerificationError } from '@/lib/shopping';
 import ShoppingBooking from "./ShoppingBooking";
+import ConversationActions from './ConversationActions';
 import { shoppingCopy } from "@/lib/locales/shopping";
 
 import Link from "next/link";
@@ -14,7 +15,7 @@ import {
   TransitUpdate, MatchStatus, Message,
 } from "@/lib/types";
 import {
-  MatchDetail, fetchMatchWhatsapp, requestMatch, respondMatch, advanceMatch, cancelMatch,
+  MatchDetail, fetchMatchWhatsapp, requestMatch, respondMatch, advanceMatch,
   generateDeliveryCode, confirmDelivery,
   fetchTransitUpdates, addTransitUpdate,
   fetchMessages, sendMessage,
@@ -489,6 +490,7 @@ export default function MatchCard({
       {open && (
       <>
 
+      <ConversationActions match={match} onChanged={() => { reloadMessages(); onChanged(); }} />
       <MatchSafety match={match} myUserId={myUserId} onChanged={onChanged} onReady={setInspectionReady} onMessage={() => { chooseView("messages"); document.getElementById(`messages-tab-${match.id}`)?.focus({ preventScroll: true }); }}>
       {({ inspection, parcelDetails, refusal, progress }) => <>
       {activeView==='details'&&conversation&&<a href="/dashboard#tracking" className="mx-4 mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-forest underline"><ArrowLeft size={16} aria-hidden/>{trackingText.back}</a>}
@@ -761,8 +763,6 @@ export default function MatchCard({
             <div className="mt-1 flex flex-wrap gap-3">
               {!waNumber && cancellable && match.status !== "requested" && <a href="#whatsapp" className="inline-flex min-h-11 items-center text-forest underline">{d.addWhatsapp}</a>}
 
-              {cancellable && <button className="btn-ghost min-h-11 text-xs" disabled={busy}
-                onClick={() => act(() => cancelMatch(match.id), "Could not cancel — try again.")}>Cancel this match</button>}
             </div>
           </details>}
 
