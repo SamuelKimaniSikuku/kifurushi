@@ -35,6 +35,7 @@ export function nextDeliveryAction(m: MatchDetail, uid: string, inspection?: Ins
     if (m.requestAvailability !== "available") return "closed";
     return m.requesterId !== uid ? "respond" : "waiting";
   }
+  if (m.role === "sender" && m.canConfirmDelivery) return "receipt";
   if (m.status === "accepted") return "agree";
   if (m.status === "escrow_paid") {
     if (!inspection) return "waiting";
@@ -43,7 +44,7 @@ export function nextDeliveryAction(m: MatchDetail, uid: string, inspection?: Ins
     return inspection.both && m.role === "traveler" ? "collect" : "waiting";
   }
   if (["picked_up", "in_transit", "delivered"].includes(m.status)) {
-    if (m.role === "sender") return m.canReportReceipt ? "receipt" : "waiting";
+    if (m.role === "sender") return "waiting";
     return m.status === "delivered" ? "waiting" : "arrival";
   }
   return "waiting";

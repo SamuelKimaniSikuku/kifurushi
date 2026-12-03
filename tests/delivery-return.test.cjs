@@ -42,7 +42,7 @@ test('next action respects ownership, availability, inspection and complaints',(
  assert.equal(nextDeliveryAction({...base,status:'escrow_paid',role:'traveler'},'traveller',{hasDeclaration:true,mine:true,both:true,refused:false}),'collect');
  assert.equal(nextDeliveryAction({...base,status:'escrow_paid'},'sender',{hasDeclaration:true,mine:false,both:false,refused:false}),'inspect');
  assert.equal(nextDeliveryAction({...base,status:'escrow_paid'},'sender',{hasDeclaration:false,mine:false,both:false,refused:false}),'declare');
- assert.equal(nextDeliveryAction({...base,status:'in_transit',canReportReceipt:true},'sender'),'receipt');
+ assert.equal(nextDeliveryAction({...base,status:'in_transit',canReportReceipt:true},'sender'),'waiting');
  assert.equal(nextDeliveryAction({...base,status:'released',canReview:true},'sender'),'review');
  assert.equal(nextDeliveryAction(base,'sender',undefined,true),'held');
  assert.equal(nextDeliveryAction({...base,status:'cancelled'},'sender'),'closed');
@@ -53,4 +53,17 @@ test('saving agreed details produces a reviewable message, never another personâ
  assert.match(message,/Collect on Friday/);assert.ok(message.length<2000);
  for(const args of [['','EUR','Details'],['-1','EUR','Details'],['Infinity','EUR','Details'],['0.001','EUR','Details'],['10','BAD','Details'],['10','EUR',''],['10','EUR','x'.repeat(501)]])assert.equal(agreementMessage(...args,'en'),null);
  assert.match(agreementMessage('0','KES','Free delivery','sw'),/KES 0.00/);
+});
+
+test('receipt action requires server-confirmed arrival and keeps complaints separate',()=>{
+ for(const status of ['accepted','escrow_paid','picked_up','in_transit','delivered']){
+  const pending={...base,status,canReportReceipt:true};
+  assert.notEqual(nextDeliveryAction(pending,'sender'),'receipt');
+  assert.equal(nextDeliveryAction({...pending,canConfirmDelivery:true},'sender'),'receipt');
+  assert.notEqual(nextDeliveryAction({...pending,role:'traveler',canConfirmDelivery:true},'traveller'),'receipt');
+ }
+ for(const status of ['cancelled','declined','disputed','released']){
+  assert.notEqual(nextDeliveryAction({...base,status,canConfirmDelivery:true},'sender'),'receipt');
+ }
+ assert.equal(nextDeliveryAction({...base,canConfirmDelivery:true},'sender',undefined,true),'held');
 });

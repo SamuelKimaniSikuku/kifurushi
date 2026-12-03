@@ -309,3 +309,20 @@ migration in a disposable local database. Also run the acceptance, tracking and
 journey email SQL regressions. `tests/browser/close-conversations.cjs` exercises
 close/reopen, History persistence, failure retry, accidental collection correction
 and the transit guard on mobile/desktop with all external requests intercepted.
+
+
+### Receipt only after traveller arrival
+
+In a fresh disposable local database, apply `journey-email-bootstrap.sql`, then
+`20261203170859_require_arrival_before_receipt.sql`. Run
+`receipt-arrival.test.sql`, `parcel-tracking.test.sql`, and
+`journey-emails.test.sql`. These fixtures roll back and use fake email delivery.
+
+The regression checks both sender confirmation APIs before and after arrival,
+participant permissions, wrong-author arrival evidence, holds, cancellation,
+idempotency, and complaints before arrival. It also checks the legacy guarded
+arrival status. No existing receipt or customer booking is modified by the migration.
+
+`node --test tests/receipt-arrival-ui.test.cjs tests/delivery-return.test.cjs`
+checks the rendered receipt controls in English, French and Swahili, including a
+missing eligibility response (locked by default) and dashboard action selection.
