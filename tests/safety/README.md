@@ -314,7 +314,7 @@ and the transit guard on mobile/desktop with all external requests intercepted.
 ### Receipt only after traveller arrival
 
 In a fresh disposable local database, apply `journey-email-bootstrap.sql`, then
-`20261203170148_require_arrival_before_receipt.sql`. Run
+`20261203170859_require_arrival_before_receipt.sql`. Run
 `receipt-arrival.test.sql`, `parcel-tracking.test.sql`, and
 `journey-emails.test.sql`. These fixtures roll back and use fake email delivery.
 
