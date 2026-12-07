@@ -14,7 +14,7 @@ async function worker({rows=[row],method='POST',secret='secret',configured=true,
   let handler;const sent=[],calls=[];
   const admin={rpc:async(name,args)=>{calls.push({name,args});return name==='claim_parcel_journey_emails'?{data:rows,error:claimError}:{error:finishError};}};
   const context={exports:{},Request,Response,console:{error(){}},setTimeout:fn=>fn(),Promise,parcelJourneyEmail,escapeHtml,
-    createClient:()=>admin,sendTrackedEmail:async(_admin,input)=>{sent.push(input);return send;},
+    createClient:()=>admin,sendDeliveryReviewEmails:async()=>({sent:0,failed:0}),sendTrackedEmail:async(_admin,input)=>{sent.push(input);return send;},
     Deno:{serve:fn=>handler=fn,env:{get:key=>key==='RESEND_API_KEY'&&!configured?undefined:'secret'}}};
   vm.runInNewContext(compile(fs.readFileSync('supabase/functions/parcel-journey-emails/index.ts','utf8').replace(/^import .*\n/gm,'')),context);
   const response=await handler(new Request('https://example.invalid',{method,headers:{'x-hook-secret':secret},...(method==='POST'?{body:JSON.stringify(body)}:{})}));
@@ -53,7 +53,7 @@ test('provider failures keep the same retry key and mark the queue retryable',as
   const failed=await worker({send:false}), retried=await worker();
   assert.equal(failed.calls[1].args.p_sent,false);
   assert.equal(failed.sent[0].key,retried.sent[0].key);
-  assert.deepEqual(await failed.response.json(),{ok:true,sent:0,failed:1});
+  assert.deepEqual(await failed.response.json(),{ok:true,sent:0,failed:1,reviews:{sent:0,failed:0}});
 });
 test('invalid authentication and missing provider configuration cannot claim or send emails',async()=>{
   for(const [opts,status] of [[{secret:'wrong'},403],[{method:'GET'},405],[{configured:false},503]]){
@@ -63,5 +63,5 @@ test('invalid authentication and missing provider configuration cannot claim or 
 test('queue or acknowledgement failure is visible and an empty queue sends nothing',async()=>{
   let result=await worker({claimError:new Error('failed')});assert.equal(result.response.status,503);assert.equal(result.sent.length,0);
   result=await worker({finishError:new Error('failed')});assert.equal(result.response.status,503);
-  result=await worker({rows:[]});assert.equal(result.sent.length,0);assert.deepEqual(await result.response.json(),{ok:true,sent:0,failed:0});
+  result=await worker({rows:[]});assert.equal(result.sent.length,0);assert.deepEqual(await result.response.json(),{ok:true,sent:0,failed:0,reviews:{sent:0,failed:0}});
 });

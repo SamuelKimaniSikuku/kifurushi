@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { sendTrackedEmail, escapeHtml } from '../_shared/notifications.ts';
 import { parcelJourneyEmail, type JourneyEmail } from '../_shared/parcel-journey-email.ts';
+import { sendDeliveryReviewEmails } from '../_shared/delivery-review-emails.ts';
 
 // Invoked every minute by the private queue dispatcher. Never accepts an email
 // address, recipient, match or stage from the caller. The database supplies them.
@@ -33,7 +34,8 @@ Deno.serve(async (req: Request) => {
       // Respect the email provider's rate limit when several parcels update together.
       await new Promise(resolve => setTimeout(resolve, 600));
     }
-    return Response.json({ok:true, sent, failed});
+    const reviews = await sendDeliveryReviewEmails(admin);
+    return Response.json({ok:true, sent, failed, reviews});
   } catch {
     // The durable queue retries a failed or interrupted invocation after its lease.
     console.error('Parcel journey email processing failed; queued items remain retryable.');
