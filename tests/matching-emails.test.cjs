@@ -35,9 +35,9 @@ test('closed listings and unsupported parcel contents do not generate match aler
  let result=await runWorker('new-listing-alerts',{trips:[{...trip,status:'closed'}],parcels:[parcel]},{kind:'trip',id:'trip-id'});assert.equal(result.sent.length,0);
  result=await runWorker('new-listing-alerts',{trips:[trip],parcels:[{...parcel,categories:['electronics']}]},{kind:'trip',id:'trip-id'});assert.equal(result.sent.length,0);
 });
-test('completed-delivery emails open that booking’s review',async()=>{
- const {sent}=await runWorker('match-emails',{matches:[{...match,status:'released'}],profiles:[]},{match_id:'match-id',event:'released',actor:'sender'});
- assert.equal(sent.length,1);assert.match(sent[0].html,/#review-match-id/);assert.match(sent[0].html,/Leave a review/);assert.match(sent[0].html,/https:\/\/www.kifurushiapp.com\/review/);assert.match(sent[0].html,/Review Kifurushi/);
+test('legacy completion hook delegates to durable invitations instead of duplicating review email',async()=>{
+ const {sent,response}=await runWorker('match-emails',{matches:[{...match,status:'released'}],profiles:[]},{match_id:'match-id',event:'released',actor:'sender'});
+ assert.equal(sent.length,0);assert.equal((await response.json()).ignored,'review invitations queued');
 });
 test('message alerts keep opening chat rather than delivery actions',async()=>{
  const {sent}=await runWorker('match-emails',{matches:[match],messages:[{id:'msg1',match_id:'match-id',created_at:'2026-11-20T00:00:00Z'}],profiles:[]},{match_id:'match-id',event:'message',actor:'sender'});

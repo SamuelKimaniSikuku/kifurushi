@@ -295,6 +295,9 @@ Deno.serve(async (req) => {
     });
 
   if (!COPY.en[event]) return ok({ ignored: event });
+  // The durable delivery review invitations cover both released and sender receipt
+  // confirmations. That job contacts BOTH participants, including the confirming actor.
+  if (event === 'released') return ok({ ignored: 'review invitations queued' });
 
   const admin = createClient(
     Deno.env.get("SUPABASE_URL")!,
