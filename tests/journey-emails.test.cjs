@@ -26,7 +26,7 @@ test('all three progress emails open the exact parcel journey and chat',()=>{
     const email=parcelJourneyEmail({...row,stage},escapeHtml);
     assert.match(email.html,/https:\/\/www.kifurushiapp.com\/dashboard#delivery-match-123/);
     assert.match(email.html,/https:\/\/www.kifurushiapp.com\/dashboard#messages-match-123/);
-    assert.match(email.html,/Track my parcel/);
+    assert.match(email.html,stage==='arrived'?/>Confirm receipt<\//:/>Track my parcel<\//);
     assert.match(email.html,/One book/);
     assert.doesNotMatch(email.html,/delivery confirmed|payment received|sealed/i);
   }

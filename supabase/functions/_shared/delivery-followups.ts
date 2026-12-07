@@ -9,7 +9,7 @@ const copy = {
   contents: ['Add your parcel contents', 'Add the parcel contents before handover so you and the traveller can check the same list.', 'Add parcel contents'],
   inspection: ['Your parcel check is waiting', 'Before collection, open and inspect the parcel together. Confirm your own check on Kifurushi only when it is complete.', 'Check parcel'],
   collection: ['Has the parcel been collected?', 'Both parcel checks are recorded. If you have collected the parcel, confirm collection on Kifurushi so the sender can follow the delivery.', 'Confirm collection'],
-  receipt: ['Has your parcel arrived?', 'Tell us whether everything arrived, some items are missing, or the parcel has not arrived. Only confirm full receipt once the receiver has checked the parcel.', 'Update receipt'],
+  receipt: ['Please confirm receipt of your parcel', 'Your traveller marked your parcel as arrived. Have you or your receiver received and checked it? Open your parcel on Kifurushi to confirm receipt. If it has not been received or items are missing, report a problem there instead.', 'Confirm receipt'],
   review: ['How was your delivery?', 'Your delivery is complete. Leave an honest review to help the next sender or traveller.', 'Leave a review'],
  },
  fr: {
@@ -17,7 +17,7 @@ const copy = {
   contents: ['Ajoutez le contenu du colis', 'Ajoutez le contenu avant la remise pour vérifier la même liste avec le voyageur.', 'Ajouter le contenu'],
   inspection: ['Votre vérification du colis est attendue', 'Avant la collecte, ouvrez et vérifiez le colis ensemble. Confirmez votre vérification sur Kifurushi une fois terminée.', 'Vérifier le colis'],
   collection: ['Avez-vous récupéré le colis ?', 'Les deux vérifications sont enregistrées. Si vous avez récupéré le colis, confirmez la collecte pour informer l’expéditeur.', 'Confirmer la collecte'],
-  receipt: ['Votre colis est-il arrivé ?', 'Indiquez si tout est arrivé, si des articles manquent ou si le colis n’est pas arrivé. Confirmez la réception complète après la vérification par le destinataire.', 'Mettre à jour la réception'],
+  receipt: ['Confirmez la réception de votre colis', 'Votre voyageur a signalé l’arrivée du colis. Vous ou votre destinataire l’avez reçu et vérifié ? Ouvrez votre colis sur Kifurushi pour confirmer la réception. Si vous ne l’avez pas reçu ou s’il manque des articles, signalez plutôt un problème.', 'Confirmer la réception'],
   review: ['Comment s’est passée la livraison ?', 'Votre livraison est terminée. Laissez un avis honnête pour aider les prochains utilisateurs.', 'Laisser un avis'],
  },
  sw: {
@@ -25,7 +25,7 @@ const copy = {
   contents: ['Ongeza yaliyomo kwenye kifurushi', 'Ongeza yaliyomo kabla ya makabidhiano ili wewe na msafiri mkague orodha ileile.', 'Ongeza yaliyomo'],
   inspection: ['Ukaguzi wako wa kifurushi unasubiri', 'Kabla ya kuchukua, fungueni na kukagua kifurushi pamoja. Thibitisha ukaguzi wako kwenye Kifurushi baada ya kukamilika.', 'Kagua kifurushi'],
   collection: ['Umechukua kifurushi?', 'Ukaguzi wa wote wawili umerekodiwa. Ikiwa umechukua kifurushi, thibitisha kwenye Kifurushi ili mtumaji ajue.', 'Thibitisha kuchukua'],
-  receipt: ['Kifurushi chako kimefika?', 'Tujulishe ikiwa vitu vyote vimefika, baadhi havipo au kifurushi hakijafika. Thibitisha kupokea vitu vyote baada ya mpokeaji kukagua kifurushi.', 'Sasisha kupokea'],
+  receipt: ['Tafadhali thibitisha kupokea kifurushi', 'Msafiri wako ameweka taarifa kuwa kifurushi kimefika. Wewe au mpokeaji wako mmekipokea na kukikagua? Fungua kifurushi kwenye Kifurushi ili kuthibitisha kupokea. Ikiwa hakijapokelewa au baadhi ya vitu havipo, ripoti tatizo hapo badala yake.', 'Thibitisha kupokea'],
   review: ['Uwasilishaji ulikuwaje?', 'Uwasilishaji umekamilika. Toa maoni ya kweli kusaidia mtumaji au msafiri mwingine.', 'Toa maoni'],
  },
 } as const;

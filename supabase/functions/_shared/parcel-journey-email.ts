@@ -12,7 +12,7 @@ const COPY = {
     arrived: ['Your parcel has arrived 📍', 'Arrived at destination', 'has reported arriving at the destination with your parcel.'],
     receipt: 'Arrange the handover in your Kifurushi chat. Confirm receipt only after you or your receiver have received and checked the parcel.',
     note: 'This update was added by your traveller. It does not confirm parcel checks, payment or receipt.',
-    track: 'Track my parcel', chat: 'Open chat',
+    confirm: 'Confirm receipt', track: 'Track my parcel', chat: 'Open chat',
   },
   fr: {
     collected: ['Votre colis a été récupéré 📦', 'Colis récupéré', 'a signalé avoir récupéré votre colis.'],
@@ -20,7 +20,7 @@ const COPY = {
     arrived: ['Votre colis est arrivé 📍', 'Arrivé à destination', 'a signalé être arrivé à destination avec votre colis.'],
     receipt: 'Organisez la remise dans votre discussion Kifurushi. Confirmez la réception uniquement après avoir reçu et vérifié le colis, vous-même ou votre destinataire.',
     note: 'Cette mise à jour a été ajoutée par votre voyageur. Elle ne confirme ni les contrôles du colis, ni le paiement, ni la réception.',
-    track: 'Suivre mon colis', chat: 'Ouvrir la discussion',
+    confirm: 'Confirmer la réception', track: 'Suivre mon colis', chat: 'Ouvrir la discussion',
   },
   sw: {
     collected: ['Kifurushi chako kimechukuliwa 📦', 'Kifurushi kimechukuliwa', 'ameripoti kuchukua kifurushi chako.'],
@@ -28,7 +28,7 @@ const COPY = {
     arrived: ['Kifurushi chako kimefika 📍', 'Kimefika mahali kinakopelekwa', 'ameripoti kufika mahali kinakopelekwa pamoja na kifurushi chako.'],
     receipt: 'Pangeni makabidhiano kwenye mazungumzo yenu ya Kifurushi. Thibitisha kupokea baada tu ya wewe au mpokeaji wako kupokea na kukagua kifurushi.',
     note: 'Taarifa hii imewekwa na msafiri wako. Haithibitishi ukaguzi wa kifurushi, malipo au kupokelewa.',
-    track: 'Fuatilia kifurushi changu', chat: 'Fungua mazungumzo',
+    confirm: 'Thibitisha kupokea', track: 'Fuatilia kifurushi changu', chat: 'Fungua mazungumzo',
   },
 };
 
@@ -47,7 +47,7 @@ export function parcelJourneyEmail(row: JourneyEmail, escape: (value: string) =>
         <p style="margin-bottom:0;line-height:1.6">${escape(row.parcel_label)}<br><b>${escape(row.route)}</b></p>
       </div>
       ${row.stage === 'arrived' ? `<p style="line-height:1.6">${c.receipt}</p>` : ''}
-      <p style="margin:24px 0"><a href="${track}" style="display:inline-block;background:#c94717;color:white;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:bold">${c.track}</a></p>
+      <p style="margin:24px 0"><a href="${track}" style="display:inline-block;background:#c94717;color:white;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:bold">${row.stage === 'arrived' ? c.confirm : c.track}</a></p>
       <p><a href="${chat}" style="color:#0b3b2e">${c.chat}</a></p>
       <p style="font-size:12px;line-height:1.6;color:#65756d">${c.note}</p>
     </div>`,
