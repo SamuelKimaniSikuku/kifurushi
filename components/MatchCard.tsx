@@ -551,7 +551,7 @@ export default function MatchCard({
 
       </div>}
       <div ref={detailsPanelRef} id={`details-panel-${match.id}`} role={chatVisible ? "tabpanel" : undefined} aria-labelledby={chatVisible ? `details-tab-${match.id}` : undefined} hidden={activeView !== "details"} tabIndex={0} className={`${conversation ? "conversation-details" : "pt-4"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf`}>
-      <DeliveryProblem match={match} handover={match.status === "escrow_paid"} onHold={setReportHold} onChanged={onChanged}>
+      <DeliveryProblem match={match} myUserId={myUserId} handover={match.status === "escrow_paid"} onHold={setReportHold} onChanged={onChanged}>
       {({ status: deliveryStatus, reportControl }) => <div className="space-y-4">
       {(done || match.canReview) && <a href={`#review-${match.id}`} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-forest underline underline-offset-2">
         <Star size={17} className="fill-gold text-gold-deep" aria-hidden />

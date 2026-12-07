@@ -12,6 +12,7 @@ function load(relative){
  const localRequire=id=>{
   if(id==='@/lib/i18n')return {useLang:()=>({lang:language})};
   if(id==='@/lib/trust')return {};
+  if(id==='./PlatformReviewInvitation')return {__esModule:true,default:({userId})=>React.createElement('a',{href:'/review','data-member':userId},'Review Kifurushi')};
   if(id==='./EvidencePhotos')return {__esModule:true,default:()=>null};
   if(id.startsWith('@/lib/locales/'))return load(id.replace('@/','')+'.ts');
   return require(id);
@@ -21,9 +22,10 @@ function load(relative){
 }
 const DeliveryProblem=load('components/DeliveryProblem.tsx').default;
 const {receiptCopy}=load('lib/locales/receipt.ts');
-function render(canConfirmDelivery){
+function render(canConfirmDelivery,extra={}){
  return renderToStaticMarkup(React.createElement(DeliveryProblem,{
-  match:{id:'local-fixture',role:'sender',status:'accepted',canReportReceipt:true,canConfirmDelivery},
+  match:{id:'local-fixture',role:'sender',status:'accepted',canReportReceipt:true,canConfirmDelivery,...extra},
+  myUserId:'sender',
   handover:false,onHold:()=>{},onChanged:()=>{},
   children:({status,reportControl})=>React.createElement('div',null,status,reportControl)
  }));
@@ -45,3 +47,11 @@ for(const lang of ['en','fr','sw']){
   assert.ok(!html.includes(receiptCopy[lang].waitingForArrival));
  });
 }
+
+test('optional app review appears after sender receipt, never as a condition to complete',()=>{
+ language='en';
+ for(const receiptOutcome of [undefined,'missing_items','not_received'])assert.doesNotMatch(render(true,{receiptOutcome}),/href="\/review"/);
+ assert.match(render(true,{receiptOutcome:'received'}),/href="\/review" data-member="sender"/);
+ assert.match(render(false,{status:'released'}),/href="\/review"/);
+ assert.doesNotMatch(render(true,{role:'traveler',receiptOutcome:'received'}),/href="\/review"/);
+});

@@ -7,8 +7,9 @@ import { receiptCopy } from "@/lib/locales/receipt";
 import type { MatchDetail } from "@/lib/db";
 import { DeliveryReportState, fetchDeliveryReport, reportDeliveryDetails, saveReceipt, type ReceiptOutcome } from "@/lib/trust";
 import EvidencePhotos from "./EvidencePhotos";
+import PlatformReviewInvitation from "./PlatformReviewInvitation";
 
-export default function DeliveryProblem({ match, handover, onHold, onChanged, children }: { match: MatchDetail; handover: boolean; onHold: (held: boolean) => void; onChanged: () => void; children: (panels: { status: ReactNode; reportControl: ReactNode }) => ReactNode }) {
+export default function DeliveryProblem({ match, myUserId, handover, onHold, onChanged, children }: { match: MatchDetail; myUserId: string; handover: boolean; onHold: (held: boolean) => void; onChanged: () => void; children: (panels: { status: ReactNode; reportControl: ReactNode }) => ReactNode }) {
  const { lang } = useLang(); const t = trustCopy[lang], s = receiptCopy[lang];
  const [state, setState] = useState<DeliveryReportState | null>(null);
  const [open, setOpen] = useState(false), [receipt, setReceipt] = useState<ReceiptOutcome | null>(null);
@@ -61,6 +62,7 @@ export default function DeliveryProblem({ match, handover, onHold, onChanged, ch
 
   {open && receipt && form}
 
+  {match.role === "sender" && (match.receiptOutcome === "received" || match.status === "released") && !state?.on_hold && <PlatformReviewInvitation userId={myUserId} compact />}
   {match.canReview && <a href={`#review-${match.id}`} className="inline-flex min-h-11 items-center font-semibold text-forest underline">{s.review}</a>}
   {state?.report && <p className="text-xs text-muted">{match.canReview ? s.updated : s.reviewHint}</p>}
  </div>;

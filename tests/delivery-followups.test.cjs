@@ -40,3 +40,12 @@ test('reminders show only the recorded agreement date and escape it',()=>{
  assert.doesNotMatch(h.followupEmail({...c,scheduled_date:'<img>'}).html,/Agreed delivery date/);
  assert.doesNotMatch(h.followupEmail(c).html,/Agreed delivery date/);
 });
+
+test('arrival follow-up asks for actual receipt and preserves the problem-report option',()=>{
+ const h=harness([]),mail=h.followupEmail(c);
+ assert.match(mail.html,/traveller marked your parcel as arrived/);
+ assert.match(mail.html,/received and checked/);
+ assert.match(mail.html,/report a problem/);
+ assert.match(mail.html,/>Confirm receipt<\//);
+ assert.doesNotMatch(mail.html,/automatically confirmed|rate.*complete/i);
+});
